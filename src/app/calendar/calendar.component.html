@@ -1,0 +1,26 @@
+<div class="calendar-container">
+    <div class="calendar-header">
+      <h2>{{ month }} {{ year }}</h2>
+    </div>
+    <div class="calendar-grid">
+      <!-- Header row -->
+      <div class="time-header"></div>
+      <div *ngFor="let day of weekDays" 
+           class="day-header" 
+           [ngClass]="{'current-day': isCurrentDay(day)}">
+        {{ day }}
+      </div>
+      
+      <!-- Time slots -->
+      <ng-container *ngFor="let hour of hours; let i = index">
+        <div class="time-cell" *ngIf="i % 2 === 0">
+          {{ hour.split(':')[0] + ':00' }}
+        </div>
+        <div *ngFor="let day of weekDays" 
+             class="grid-cell"
+             [ngClass]="{'current-hour': isCurrentHour(day, hour)}">
+          <span class="hour-indicator">{{hour}}</span>
+        </div>
+      </ng-container>
+    </div>
+</div>
