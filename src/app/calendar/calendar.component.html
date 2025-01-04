@@ -1,6 +1,10 @@
 <div class="calendar-container">
     <div class="calendar-header">
-      <h2>{{ month }} {{ year }}</h2>
+      <div class="week-navigation">
+        <button class="nav-button" (click)="previousWeek()">◀</button>
+        <h2>{{ month }} {{ year }}</h2>
+        <button class="nav-button" (click)="nextWeek()">▶</button>
+      </div>
     </div>
     <div class="calendar-grid">
       <!-- Header row -->
