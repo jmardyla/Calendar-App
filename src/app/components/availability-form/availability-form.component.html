@@ -1,0 +1,73 @@
+<div class="modal-overlay" *ngIf="isVisible" (click)="closeForm()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Dodaj dostępność</h2>
+      <button type="button" class="close-button" (click)="closeForm()">×</button>
+    </div>
+    <form (ngSubmit)="submitAvailability()">
+      <div class="section-header">
+        <h3>Pojedynczy dzień</h3>
+      </div>
+      <div>
+        <label for="date">Wybierz datę:</label>
+        <input type="date" id="date" [(ngModel)]="singleDayAvailability.date" name="date" required>
+      </div>
+      <div *ngFor="let slot of singleDayAvailability.timeSlots; let i = index" class="time-slot">
+        <div class="time-select">
+          <label for="start-{{i}}">Od:</label>
+          <select id="start-{{i}}" [(ngModel)]="slot.start" name="start-{{i}}" required>
+            <option value="">Wybierz</option>
+            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+          </select>
+        </div>
+        <div class="time-select">
+          <label for="end-{{i}}">Do:</label>
+          <select id="end-{{i}}" [(ngModel)]="slot.end" name="end-{{i}}" required>
+            <option value="">Wybierz</option>
+            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+          </select>
+        </div>
+        <button type="button" class="remove-button" (click)="removeSingleDayTimeSlot(i)">Usuń</button>
+      </div>
+      <button type="button" (click)="addSingleDayTimeSlot()">Dodaj przedział czasowy</button>
+      
+      <div class="section-header">
+        <h3>Cykliczna dostępność</h3>
+      </div>
+      <div>
+        <label for="startDate">Data początkowa:</label>
+        <input type="date" id="startDate" [(ngModel)]="recurringAvailability.startDate" name="startDate" required>
+      </div>
+      <div>
+        <label for="endDate">Data końcowa:</label>
+        <input type="date" id="endDate" [(ngModel)]="recurringAvailability.endDate" name="endDate" required>
+      </div>
+      <div class="weekdays-section">
+        <label>Dni tygodnia:</label>
+        <div *ngFor="let day of weekDays">
+          <input type="checkbox" [(ngModel)]="recurringAvailability.weekDays[day]" name="weekDays-{{day}}"> {{day}}
+        </div>
+      </div>
+      <div *ngFor="let slot of recurringAvailability.timeSlots; let i = index" class="time-slot">
+        <div class="time-select">
+          <label for="recurring-start-{{i}}">Od:</label>
+          <select id="recurring-start-{{i}}" [(ngModel)]="slot.start" name="recurring-start-{{i}}" required>
+            <option value="">Wybierz</option>
+            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+          </select>
+        </div>
+        <div class="time-select">
+          <label for="recurring-end-{{i}}">Do:</label>
+          <select id="recurring-end-{{i}}" [(ngModel)]="slot.end" name="recurring-end-{{i}}" required>
+            <option value="">Wybierz</option>
+            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+          </select>
+        </div>
+        <button type="button" class="remove-button" (click)="removeRecurringTimeSlot(i)">Usuń</button>
+      </div>
+      <button type="button" (click)="addRecurringTimeSlot()">Dodaj przedział czasowy</button>
+      
+      <button type="submit">Zapisz</button>
+    </form>
+  </div>
+</div>

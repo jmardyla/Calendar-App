@@ -22,7 +22,10 @@
         </div>
         <div *ngFor="let day of weekDays" 
              class="grid-cell"
-             [ngClass]="{'current-hour': isCurrentHour(day, hour)}">
+             [ngClass]="{
+               'current-hour': isCurrentHour(day, hour),
+               'available': isSlotAvailable(day, hour)
+             }">
           <span class="hour-indicator">{{hour}}</span>
         </div>
       </ng-container>

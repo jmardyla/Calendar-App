@@ -1,5 +1,6 @@
 import { Component, OnInit, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AvailabilityService } from '../../services/availability.service';
 
 @Component({
   selector: 'app-calendar',
@@ -16,7 +17,7 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   private timeUpdateInterval: number | undefined;
   private currentWeekStart: Date;
 
-  constructor() {
+  constructor(private availabilityService: AvailabilityService) {
     this.currentWeekStart = this.getMonday(new Date());
     this.weekDays = this.getWeekDays();
     this.hours = this.getHours();
@@ -124,5 +125,12 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     const currentMinutes = today.getMinutes();
     const currentTime = `${today.getHours().toString().padStart(2, '0')}:${currentMinutes < 30 ? '00' : '30'}`;
     return this.isCurrentDay(day) && time === currentTime;
+  }
+
+  isSlotAvailable(day: string, time: string): boolean {
+    const [weekday, date] = day.split(' ');
+    const dayDate = new Date(this.currentWeekStart);
+    dayDate.setDate(dayDate.getDate() + this.weekDays.indexOf(day));
+    return this.availabilityService.isSlotAvailable(dayDate, time);
   }
 }
