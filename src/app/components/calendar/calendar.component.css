@@ -212,3 +212,31 @@
 .week-navigation .nav-button:hover {
     background-color: #2980b9;
 }
+
+.absent-day {
+  background-color: #ef5350 !important;
+}
+
+.absent-slot {
+  position: relative;
+}
+
+.absent-slot::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(239, 83, 80, 0.2);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.absent-slot:hover::before {
+  background-color: rgba(239, 83, 80, 0.3);
+}
+
+.grid-cell.available.absent-slot {
+  border-left: none;
+}

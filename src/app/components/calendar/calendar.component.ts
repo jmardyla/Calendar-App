@@ -133,4 +133,11 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     dayDate.setDate(dayDate.getDate() + this.weekDays.indexOf(day));
     return this.availabilityService.isSlotAvailable(dayDate, time);
   }
+
+  isDayAbsent(day: string): boolean {
+    const [weekday, date] = day.split(' ');
+    const dayDate = new Date(this.currentWeekStart);
+    dayDate.setDate(dayDate.getDate() + this.weekDays.indexOf(day));
+    return this.availabilityService.isAbsent(dayDate);
+  }
 }

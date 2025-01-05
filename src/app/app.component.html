@@ -1,10 +1,16 @@
 <div class="app-container">
   <app-calendar></app-calendar>
   <button class="add-availability-button" (click)="showAvailabilityForm = true">
-    Dodaj dostępność
+    Add Availability
+  </button>
+  <button class="add-absence-button" (click)="showAbsenceForm = true">
+    Add Absence
   </button>
   <app-availability-form 
     [(isVisible)]="showAvailabilityForm">
   </app-availability-form>
+  <app-absence-form
+    [(isVisible)]="showAbsenceForm">
+  </app-absence-form>
 </div>
 <router-outlet></router-outlet>

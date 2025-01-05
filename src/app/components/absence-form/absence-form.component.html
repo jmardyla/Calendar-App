@@ -1,0 +1,12 @@
+<div class="form-overlay" *ngIf="isVisible" (click)="closeForm()">
+  <div class="form-container" (click)="$event.stopPropagation()">
+    <h2>Add Absence</h2>
+    <form (ngSubmit)="submitAbsence()">
+      <div>
+        <label for="absenceDate">Select Date:</label>
+        <input type="date" id="absenceDate" [(ngModel)]="absenceDate" name="absenceDate" required>
+      </div>
+      <button type="submit">Add Absence</button>
+    </form>
+  </div>
+</div>

@@ -11,7 +11,10 @@
       <div class="time-header"></div>
       <div *ngFor="let day of weekDays" 
            class="day-header" 
-           [ngClass]="{'current-day': isCurrentDay(day)}">
+           [ngClass]="{
+             'current-day': isCurrentDay(day),
+             'absent-day': isDayAbsent(day)
+           }">
         {{ day }}
       </div>
       
@@ -24,7 +27,8 @@
              class="grid-cell"
              [ngClass]="{
                'current-hour': isCurrentHour(day, hour),
-               'available': isSlotAvailable(day, hour)
+               'available': isSlotAvailable(day, hour),
+               'absent-slot': isDayAbsent(day)
              }">
           <span class="hour-indicator">{{hour}}</span>
         </div>
