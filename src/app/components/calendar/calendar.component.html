@@ -11,20 +11,22 @@
       <div class="time-header"></div>
       <div *ngFor="let day of weekDays" 
            class="day-header" 
+           [style.grid-column]="day.column"
            [ngClass]="{
              'current-day': isCurrentDay(day),
              'absent-day': isDayAbsent(day)
            }">
-        {{ day }}
+        {{ day.label }}
       </div>
       
       <!-- Time slots -->
       <ng-container *ngFor="let hour of hours; let i = index">
-        <div class="time-cell" *ngIf="i % 2 === 0">
+        <div class="time-cell" *ngIf="i % 2 === 0" [style.grid-column]="1">
           {{ hour.split(':')[0] + ':00' }}
         </div>
         <div *ngFor="let day of weekDays" 
              class="grid-cell"
+             [style.grid-column]="day.column"
              [ngClass]="{
                'current-hour': isCurrentHour(day, hour),
                'available': isSlotAvailable(day, hour),

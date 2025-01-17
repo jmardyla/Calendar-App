@@ -11,16 +11,22 @@ import { AvailabilityService } from '../../services/availability.service';
 export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   month: string | undefined;
   year: number = new Date().getFullYear();
-  weekDays: string[];
+  weekDays: { label: string; column: number; date: Date }[] = [];
   hours: string[];
   startHour: number = 0;
   private timeUpdateInterval: number | undefined;
   private currentWeekStart: Date;
+  private visibleDays: number = 5;
+  private currentPage: number = 0;
 
   constructor(private availabilityService: AvailabilityService) {
     this.currentWeekStart = this.getMonday(new Date());
+    this.updateVisibleDays();
     this.weekDays = this.getWeekDays();
     this.hours = this.getHours();
+
+    // Add window resize listener
+    window.addEventListener('resize', this.handleResize.bind(this));
   }
 
   private getHours(): string[] {
@@ -54,6 +60,7 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.timeUpdateInterval) {
       clearInterval(this.timeUpdateInterval);
     }
+    window.removeEventListener('resize', this.handleResize.bind(this));
   }
 
   private scrollToCurrentTime() {
@@ -86,58 +93,97 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     return new Date(date.setDate(diff));
   }
 
-  getWeekDays(): string[] {
+  private handleResize() {
+    const previousVisibleDays = this.visibleDays;
+    this.updateVisibleDays();
+    if (previousVisibleDays !== this.visibleDays) {
+      this.currentPage = 0;
+      this.weekDays = this.getWeekDays();
+    }
+  }
+
+  private updateVisibleDays() {
+    const width = window.innerWidth;
+    if (width < 480) {
+      this.visibleDays = 1;
+    } else if (width < 768) {
+      this.visibleDays = 2;
+    } else if (width < 1024) {
+      this.visibleDays = 3;
+    } else if (width < 1200) {
+      this.visibleDays = 4;
+    } else {
+      this.visibleDays = 5;
+    }
+  }
+
+  getWeekDays(): { label: string; column: number; date: Date }[] {
     const days = [];
-    for (let i = 0; i < 5; i++) {
+    const startIndex = this.currentPage * this.visibleDays;
+    
+    for (let i = 0; i < this.visibleDays; i++) {
+      const dayOffset = (startIndex + i) % 5; // Cycle through 5 weekdays
+      const weekOffset = Math.floor((startIndex + i) / 5); // Calculate additional weeks
+      
       const day = new Date(this.currentWeekStart);
-      day.setDate(this.currentWeekStart.getDate() + i);
-      days.push(`${day.toLocaleString('default', { weekday: 'long' })} ${day.getDate()}`);
+      day.setDate(day.getDate() + dayOffset + (weekOffset * 7));
+      
+      days.push({
+        label: `${day.toLocaleString('default', { weekday: 'long' })} ${day.getDate()}`,
+        column: i + 2, // +2 because first column is for time
+        date: new Date(day) // Store full date for calculations
+      });
     }
     return days;
   }
 
   nextWeek() {
-    this.currentWeekStart.setDate(this.currentWeekStart.getDate() + 7);
+    const totalDays = this.currentPage * this.visibleDays + this.visibleDays;
+    if (totalDays % 5 === 0) {
+      this.currentWeekStart.setDate(this.currentWeekStart.getDate() + 7);
+      this.currentPage = 0;
+    } else {
+      this.currentPage++;
+    }
     this.updateWeekDisplay();
   }
 
   previousWeek() {
-    this.currentWeekStart.setDate(this.currentWeekStart.getDate() - 7);
+    if (this.currentPage > 0) {
+      this.currentPage--;
+    } else {
+      this.currentWeekStart.setDate(this.currentWeekStart.getDate() - 7);
+      this.currentPage = Math.floor(5 / this.visibleDays) - 1;
+    }
     this.updateWeekDisplay();
   }
 
-  private updateWeekDisplay() {
-    this.weekDays = this.getWeekDays();
-    this.month = this.currentWeekStart.toLocaleString('default', { month: 'long' });
-    this.year = this.currentWeekStart.getFullYear();
-  }
-
-  isCurrentDay(day: string): boolean {
+  isCurrentDay(day: { label: string; column: number; date: Date }): boolean {
     const today = new Date();
-    const [weekday, date] = day.split(' ');
+    const [weekday, date] = day.label.split(' ');
     
     return weekday === today.toLocaleString('default', { weekday: 'long' }) && 
            parseInt(date) === today.getDate();
   }
 
-  isCurrentHour(day: string, time: string): boolean {
+  isCurrentHour(day: { label: string; column: number; date: Date }, time: string): boolean {
     const today = new Date();
     const currentMinutes = today.getMinutes();
     const currentTime = `${today.getHours().toString().padStart(2, '0')}:${currentMinutes < 30 ? '00' : '30'}`;
     return this.isCurrentDay(day) && time === currentTime;
   }
 
-  isSlotAvailable(day: string, time: string): boolean {
-    const [weekday, date] = day.split(' ');
-    const dayDate = new Date(this.currentWeekStart);
-    dayDate.setDate(dayDate.getDate() + this.weekDays.indexOf(day));
-    return this.availabilityService.isSlotAvailable(dayDate, time);
+  isSlotAvailable(day: { label: string; column: number; date: Date }, time: string): boolean {
+    return this.availabilityService.isSlotAvailable(day.date, time);
   }
 
-  isDayAbsent(day: string): boolean {
-    const [weekday, date] = day.split(' ');
-    const dayDate = new Date(this.currentWeekStart);
-    dayDate.setDate(dayDate.getDate() + this.weekDays.indexOf(day));
-    return this.availabilityService.isAbsent(dayDate);
+  isDayAbsent(day: { label: string; column: number; date: Date }): boolean {
+    return this.availabilityService.isAbsent(day.date);
+  }
+
+  private updateWeekDisplay() {
+    this.weekDays = this.getWeekDays();
+    this.month = this.currentWeekStart.toLocaleString('default', { month: 'long' });
+    this.year = this.currentWeekStart.getFullYear();
   }
 }
