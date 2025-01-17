@@ -36,6 +36,42 @@ export class AvailabilityFormComponent {
     }
   }
 
+  getValidEndTimes(startTime: string): string[] {
+    if (!startTime) return this.timeOptions;
+    
+    const startIndex = this.timeOptions.indexOf(startTime);
+    return this.timeOptions.slice(startIndex + 1);
+  }
+
+  validateTimeSlot(slot: TimeSlot): boolean {
+    if (!slot.start || !slot.end) return false;
+    
+    const [startHour, startMinute] = slot.start.split(':').map(Number);
+    const [endHour, endMinute] = slot.end.split(':').map(Number);
+    
+    const startTime = new Date();
+    startTime.setHours(startHour, startMinute, 0);
+    
+    const endTime = new Date();
+    endTime.setHours(endHour, endMinute, 0);
+    
+    return endTime > startTime;
+  }
+
+  onTimeChange(slot: TimeSlot) {
+    slot.isValid = this.validateTimeSlot(slot);
+  }
+
+  canSubmitForm(): boolean {
+    const allSingleDayValid = this.singleDayAvailability.timeSlots.every(
+      slot => this.validateTimeSlot(slot)
+    );
+    const allRecurringValid = this.recurringAvailability.timeSlots.every(
+      slot => this.validateTimeSlot(slot)
+    );
+    return allSingleDayValid && allRecurringValid;
+  }
+
   addSingleDayTimeSlot() {
     this.singleDayAvailability.timeSlots.push({ start: '', end: '' });
   }
@@ -58,6 +94,10 @@ export class AvailabilityFormComponent {
   }
 
   submitAvailability() {
+    if (this.canSubmitForm()) {
+      alert('Please ensure all time slots have valid start and end times');
+      return;
+    }
     this.availabilityService.saveSingleDayAvailability(this.singleDayAvailability);
     this.availabilityService.saveRecurringAvailability(this.recurringAvailability);
     this.singleDayAvailability = { date: '', timeSlots: [{ start: '', end: '' }] };

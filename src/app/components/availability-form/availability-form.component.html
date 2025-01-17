@@ -15,16 +15,24 @@
       <div *ngFor="let slot of singleDayAvailability.timeSlots; let i = index" class="time-slot">
         <div class="time-select">
           <label for="start-{{i}}">Od:</label>
-          <select id="start-{{i}}" [(ngModel)]="slot.start" name="start-{{i}}" required>
+          <select id="start-{{i}}" 
+                  [(ngModel)]="slot.start" 
+                  name="start-{{i}}" 
+                  required
+                  (ngModelChange)="validateTimeSlot(slot)">
             <option value="">Wybierz</option>
             <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
           </select>
         </div>
         <div class="time-select">
           <label for="end-{{i}}">Do:</label>
-          <select id="end-{{i}}" [(ngModel)]="slot.end" name="end-{{i}}" required>
+          <select id="end-{{i}}" 
+                  [(ngModel)]="slot.end" 
+                  name="end-{{i}}" 
+                  required
+                  (ngModelChange)="validateTimeSlot(slot)">
             <option value="">Wybierz</option>
-            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+            <option *ngFor="let time of getValidEndTimes(slot.start)" [value]="time">{{time}}</option>
           </select>
         </div>
         <button type="button" class="remove-button" (click)="removeSingleDayTimeSlot(i)">Usuń</button>
@@ -60,7 +68,7 @@
           <label for="recurring-end-{{i}}">Do:</label>
           <select id="recurring-end-{{i}}" [(ngModel)]="slot.end" name="recurring-end-{{i}}" required>
             <option value="">Wybierz</option>
-            <option *ngFor="let time of timeOptions" [value]="time">{{time}}</option>
+            <option *ngFor="let time of getValidEndTimes(slot.start)" [value]="time">{{time}}</option>
           </select>
         </div>
         <button type="button" class="remove-button" (click)="removeRecurringTimeSlot(i)">Usuń</button>
