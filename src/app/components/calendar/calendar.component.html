@@ -1,39 +1,36 @@
 <div class="calendar-container">
-    <div class="calendar-header">
-      <div class="week-navigation">
-        <button class="nav-button" (click)="previousWeek()">◀</button>
-        <h2>{{ month }} {{ year }}</h2>
-        <button class="nav-button" (click)="nextWeek()">▶</button>
-      </div>
+  <div class="calendar-header">
+    <div class="week-navigation">
+      <button class="nav-button" (click)="previousWeek()">◀</button>
+      <h2>{{ month }} {{ year }}</h2>
+      <button class="nav-button" (click)="nextWeek()">▶</button>
     </div>
-    <div class="calendar-grid">
-      <!-- Header row -->
-      <div class="time-header"></div>
+  </div>
+  <div class="calendar-grid">
+    <!-- Header row -->
+    <div class="time-header"></div>
+    <div *ngFor="let day of weekDays" 
+         class="day-header" 
+         [style.grid-column]="day.column"
+         [ngClass]="{
+           'current-day': isCurrentDay(day),
+           'absent-day': isDayAbsent(day)
+         }">
+      {{ day.label }}
+    </div>
+    
+    <!-- Time slots -->
+    <ng-container *ngFor="let hour of hours; let i = index">
+      <div class="time-cell" *ngIf="i % 2 === 0" [style.grid-column]="1">
+        {{ hour.split(':')[0] + ':00' }}
+      </div>
       <div *ngFor="let day of weekDays" 
-           class="day-header" 
+           class="grid-cell"
            [style.grid-column]="day.column"
-           [ngClass]="{
-             'current-day': isCurrentDay(day),
-             'absent-day': isDayAbsent(day)
-           }">
-        {{ day.label }}
+           [ngClass]="getSlotClass(day.date, hour)"
+           (click)="onTimeSlotClick(day.date, hour)">
+        <span class="hour-indicator">{{hour}}</span>
       </div>
-      
-      <!-- Time slots -->
-      <ng-container *ngFor="let hour of hours; let i = index">
-        <div class="time-cell" *ngIf="i % 2 === 0" [style.grid-column]="1">
-          {{ hour.split(':')[0] + ':00' }}
-        </div>
-        <div *ngFor="let day of weekDays" 
-             class="grid-cell"
-             [style.grid-column]="day.column"
-             [ngClass]="{
-               'current-hour': isCurrentHour(day, hour),
-               'available': isSlotAvailable(day, hour),
-               'absent-slot': isDayAbsent(day)
-             }">
-          <span class="hour-indicator">{{hour}}</span>
-        </div>
-      </ng-container>
-    </div>
+    </ng-container>
+  </div>
 </div>

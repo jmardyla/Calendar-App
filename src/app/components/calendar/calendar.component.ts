@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, AfterViewInit, OnDestroy, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AvailabilityService } from '../../services/availability.service';
 
@@ -18,6 +18,7 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   private currentWeekStart: Date;
   private visibleDays: number = 5;
   private currentPage: number = 0;
+  @Output() timeSlotSelected = new EventEmitter<{ day: string, hour: string }>();
 
   constructor(private availabilityService: AvailabilityService) {
     this.currentWeekStart = this.getMonday(new Date());
@@ -27,6 +28,10 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Add window resize listener
     window.addEventListener('resize', this.handleResize.bind(this));
+  }
+
+  selectTimeSlot(day: string, hour: string) {
+    this.timeSlotSelected.emit({ day, hour });
   }
 
   private getHours(): string[] {
@@ -185,5 +190,21 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     this.weekDays = this.getWeekDays();
     this.month = this.currentWeekStart.toLocaleString('default', { month: 'long' });
     this.year = this.currentWeekStart.getFullYear();
+  }
+
+  onTimeSlotClick(date: Date, time: string) {
+    if (this.availabilityService.isSlotAvailable(date, time) && !this.availabilityService.isSlotBooked(date, time)) {
+      this.availabilityService.triggerAppointmentClick(date, time);
+    }
+  }
+
+  getSlotClass(date: Date, time: string): string {
+    if (this.availabilityService.isAbsent(date)) {
+      return 'absent';
+    }
+    if (this.availabilityService.isSlotBooked(date, time)) {
+      return 'booked';
+    }
+    return this.availabilityService.isSlotAvailable(date, time) ? 'available' : 'unavailable';
   }
 }

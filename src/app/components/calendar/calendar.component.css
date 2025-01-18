@@ -280,3 +280,27 @@
 .grid-cell.available.absent-slot {
   border-left: none;
 }
+
+.available {
+  /* background-color: #e8f5e9;
+  cursor: pointer; */
+}
+
+.available:hover {
+  background-color: #c8e6c9;
+}
+
+.booked {
+  background-color: #ffcdd2;
+  cursor: not-allowed;
+}
+
+.unavailable {
+  background-color: #f5f5f5;
+  cursor: not-allowed;
+}
+
+.absent {
+  background-color: #fff3e0;
+  cursor: not-allowed;
+}
