@@ -268,6 +268,43 @@
   border-left: none;
 }
 
+.grid-cell.booked {
+  background-color: #e3f2fd;
+  border-left: 4px solid #2196f3;
+  padding-left: 4px;
+  cursor: not-allowed;
+}
+
+.appointment-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  padding: 4px;
+}
+
+.patient-name {
+  font-weight: 500;
+  color: #1976d2;
+}
+
+.visit-type {
+  color: #666;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.grid-cell.booked:hover {
+  background-color: #bbdefb;
+}
+
+.grid-cell.booked .hour-indicator {
+  color: #1976d2;
+}
+
+.grid-cell.booked.available {
+  border-left: 4px solid #2196f3;
+}
+
 /* Remove or comment out these old styles if they exist */
 /* .absent-slot { ... } */
 /* .absent-slot::before { ... } */

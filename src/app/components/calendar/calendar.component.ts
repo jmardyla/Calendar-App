@@ -1,10 +1,12 @@
 import { Component, OnInit, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AvailabilityService } from '../../services/availability.service';
+import { AppointmentFormComponent } from '../appointment-form/appointment-form.component';
+import { AppointmentService } from '../../services/appointment.service';
 
 @Component({
   selector: 'app-calendar',
-  imports: [CommonModule],
+  imports: [CommonModule, AppointmentFormComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.css']
 })
@@ -18,8 +20,13 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   private currentWeekStart: Date;
   private visibleDays: number = 5;
   private currentPage: number = 0;
+  showAppointmentForm = false;
+  selectedSlot: { date: Date; time: string } | null = null;
 
-  constructor(private availabilityService: AvailabilityService) {
+  constructor(
+    private availabilityService: AvailabilityService,
+    private appointmentService: AppointmentService
+  ) {
     this.currentWeekStart = this.getMonday(new Date());
     this.updateVisibleDays();
     this.weekDays = this.getWeekDays();
@@ -185,5 +192,30 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     this.weekDays = this.getWeekDays();
     this.month = this.currentWeekStart.toLocaleString('default', { month: 'long' });
     this.year = this.currentWeekStart.getFullYear();
+  }
+
+  isSlotBooked(day: { date: Date }, time: string): boolean {
+    return this.appointmentService.isTimeSlotBooked(day.date, time);
+  }
+
+  getAppointmentInfo(day: { date: Date }, time: string) {
+    return this.appointmentService.getAppointmentsForTimeSlot(day.date, time);
+  }
+
+  onSlotClick(day: { date: Date }, time: string) {
+    const fullDay = { label: '', column: 0, ...day };
+    if (this.isSlotAvailable(fullDay, time) && 
+        !this.isDayAbsent(fullDay) && 
+        !this.isSlotBooked(day, time)) {
+      this.selectedSlot = { date: day.date, time };
+      this.showAppointmentForm = true;
+    }
+  }
+
+  onAppointmentComplete() {
+    this.showAppointmentForm = false;
+    this.selectedSlot = null;
+    // Refresh the calendar view
+    this.weekDays = this.getWeekDays();
   }
 }

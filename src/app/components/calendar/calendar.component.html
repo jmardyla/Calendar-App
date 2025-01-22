@@ -30,10 +30,28 @@
              [ngClass]="{
                'current-hour': isCurrentHour(day, hour),
                'available': isSlotAvailable(day, hour),
-               'absent': isDayAbsent(day)
-             }">
+               'absent': isDayAbsent(day),
+               'booked': isSlotBooked(day, hour)
+             }"
+             (click)="onSlotClick(day, hour)">
           <span class="hour-indicator">{{hour}}</span>
+          <div *ngIf="isSlotBooked(day, hour)" class="appointment-info">
+            <span class="patient-name">
+              {{ getAppointmentInfo(day, hour)?.firstName }}
+              {{ getAppointmentInfo(day, hour)?.lastName }}
+            </span>
+            <span class="visit-type">
+              {{ getAppointmentInfo(day, hour)?.visitType }}
+            </span>
+          </div>
         </div>
       </ng-container>
     </div>
 </div>
+
+<app-appointment-form
+  *ngIf="showAppointmentForm"
+  [selectedSlot]="selectedSlot"
+  [(isVisible)]="showAppointmentForm"
+  (appointmentComplete)="onAppointmentComplete()">
+</app-appointment-form>
