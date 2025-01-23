@@ -1,6 +1,7 @@
 import { Injectable, NgZone } from '@angular/core';
-import { Firestore, collection, addDoc, getDocs, query, doc, updateDoc, deleteDoc } from '@angular/fire/firestore';
+import { Firestore, collection, addDoc, getDocs, query, doc, updateDoc, deleteDoc, QueryConstraint, where, Query } from '@angular/fire/firestore';
 import { Observable, from } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root'
@@ -13,11 +14,18 @@ export class FirestoreService {
     await this.ngZone.run(() => addDoc(collectionRef, data));
   }
 
-  getDocuments(collectionName: string): Observable<any[]> {
+  getDocuments(collectionName: string, queryConstraints?: any[]): Observable<any[]> {
     const collectionRef = collection(this.firestore, collectionName);
-    return from(this.ngZone.run(() => getDocs(query(collectionRef)).then(snapshot => 
-      snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-    )));
+    const queryRef = queryConstraints ? 
+      query(collectionRef, ...queryConstraints) : 
+      query(collectionRef);
+
+    return from(this.ngZone.run(() => getDocs(queryRef))).pipe(
+      map(snapshot => snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })))
+    );
   }
 
   async updateDocument(collectionName: string, docId: string, data: any): Promise<void> {

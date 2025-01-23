@@ -1,4 +1,4 @@
 export interface Absence {
   date: Date;
-  doctor_id: number;
+  doctor_id: string;
 }

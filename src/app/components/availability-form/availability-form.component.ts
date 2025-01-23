@@ -5,6 +5,8 @@ import { AvailabilityService } from '../../services/availability.service';
 import { SingleDayAvailability } from '../../models/single-day-availability';
 import { RecurringAvailability } from '../../models/recurring-availability';
 import { TimeSlot } from '../../models/time-slot';
+import { AuthService } from '../../services/auth.service';
+import { take } from 'rxjs/operators';
 
 @Component({
   selector: 'app-availability-form',
@@ -36,7 +38,10 @@ export class AvailabilityFormComponent {
   timeOptions: string[] = [];
   errorMessage: string | null = null;
 
-  constructor(private availabilityService: AvailabilityService) {
+  constructor(
+    private availabilityService: AvailabilityService,
+    private authService: AuthService
+  ) {
     this.generateTimeOptions();
   }
 
@@ -114,10 +119,15 @@ export class AvailabilityFormComponent {
       return;
     }
 
+    const currentUser = await this.authService.currentUser$.pipe(take(1)).toPromise();
+    if (!currentUser) {
+      throw new Error('User must be authenticated to submit availability');
+    }
+
     try {
       const apiSingleDayAvailability: SingleDayAvailability = {
         date: this.createDateFromString(this.formSingleDayAvailability.date),
-        doctor_id: 1,
+        doctor_id: currentUser.uid,
         timeSlots: this.formSingleDayAvailability.timeSlots.map(slot => ({ start: slot.start, end: slot.end }))
       };
 

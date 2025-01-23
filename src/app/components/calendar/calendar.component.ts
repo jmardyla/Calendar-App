@@ -7,14 +7,17 @@ import { Appointment } from '../../models/appointment';
 import { Absence } from '../../models/absence';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { DoctorSelectorComponent } from '../doctor-selector/doctor-selector.component';
+import { take } from 'rxjs/operators';
 
 @Component({
   selector: 'app-calendar',
-  imports: [CommonModule, AppointmentFormComponent],
+  imports: [CommonModule, AppointmentFormComponent, DoctorSelectorComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.css']
 })
 export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
+  selectedDoctorId: string | null = null;
   month: string | undefined;
   year: number = new Date().getFullYear();
   weekDays: { label: string; column: number; date: Date }[] = [];
@@ -43,6 +46,13 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     this.updateVisibleDays();
     this.weekDays = this.getWeekDays();
     this.hours = this.getHours();
+
+    this.authService.currentUser$.pipe(take(1)).subscribe(user => {
+      if (user?.role === 'doctor') {
+        this.selectedDoctorId = user.uid;
+        this.loadCalendarData();
+      }
+    });
 
     // Add window resize listener
     window.addEventListener('resize', this.handleResize.bind(this));
@@ -76,17 +86,31 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.authService.currentUser$.pipe(take(1)).subscribe(user => {
+      if (user) {
+        this.selectedDoctorId = user.role === 'doctor' ? user.uid : null;
+        if (this.selectedDoctorId) {
+          this.loadCalendarData();
+        }
+      }
+    });
+
     const today = new Date();
     this.month = today.toLocaleString('default', { month: 'long' });
     this.year = today.getFullYear();
-    this.availabilityService.loadAvailabilities(); // Load initial availabilities
-    this.availabilityService.loadAbsences(); // Load initial absences
-    this.loadAppointments();
-    this.appointmentService.loadAppointments(); // Load initial appointments
     
+    this.authService.currentUser$.pipe(take(1)).subscribe(user => {
+      if (user?.role === 'doctor') {
+        this.selectedDoctorId = user.uid;
+        this.loadCalendarData();
+      }
+    });
+
     // Subscribe to appointment updates
     this.subscription = this.appointmentService.appointmentsChanged.subscribe(() => {
-      this.loadAppointments();
+      if (this.selectedDoctorId) {
+        this.loadAppointments();
+      }
     });
   }
 
@@ -318,12 +342,6 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onSlotClick(day: { date: Date }, time: string) {
     const fullDay = { label: '', column: 0, ...day };
-    if (this.isSlotAvailable(fullDay, time) && 
-        !this.isDayAbsent(fullDay) && 
-        !this.isSlotBooked(day, time)) {
-      this.selectedSlot = { date: day.date, time };
-      this.showAppointmentForm = true;
-    }
     if (this.authService.isPatient() && 
         this.isSlotAvailable(fullDay, time) && 
         !this.isDayAbsent(fullDay) && 
@@ -336,13 +354,26 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   onAppointmentComplete() {
     this.showAppointmentForm = false;
     this.selectedSlot = null;
-    this.availabilityService.loadAvailabilities();
-    this.loadAppointments();
+    this.loadCalendarData();
     this.weekDays = this.getWeekDays();
   }
 
   private loadAppointments() {
-    // Assuming you add a method in AppointmentService to get all appointments
-    this.appointments = this.appointmentService.getAllAppointments();
+    if (this.selectedDoctorId) {
+      this.appointmentService.loadAppointments(this.selectedDoctorId);
+    }
+  }
+
+  onDoctorSelected(doctorId: string) {
+    this.selectedDoctorId = doctorId;
+    this.loadCalendarData();
+  }
+
+  private loadCalendarData() {
+    if (this.selectedDoctorId) {
+      this.availabilityService.loadAvailabilities(this.selectedDoctorId);
+      this.availabilityService.loadAbsences(this.selectedDoctorId);
+      this.appointmentService.loadAppointments(this.selectedDoctorId);
+    }
   }
 }

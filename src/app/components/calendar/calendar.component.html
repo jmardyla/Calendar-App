@@ -1,4 +1,7 @@
 <div class="calendar-container">
+    <app-doctor-selector *ngIf="authService.isPatient()" 
+      (doctorSelected)="onDoctorSelected($event)">
+    </app-doctor-selector>
     <div class="calendar-header">
       <div class="week-navigation">
         <button class="nav-button" (click)="previousWeek()">◀</button>

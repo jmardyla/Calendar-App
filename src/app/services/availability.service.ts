@@ -6,6 +6,9 @@ import { FirestoreService } from './firestore.service';
 import { AbsenceHandlerService } from './absence-handler.service';
 import { FirestoreAvailability, FirestoreAbsence } from '../models/firestore';
 import { Observable, map, BehaviorSubject } from 'rxjs';
+import { take } from 'rxjs/operators';
+import { AuthService } from './auth.service';
+import { where } from 'firebase/firestore';
 
 @Injectable({
   providedIn: 'root'
@@ -13,32 +16,55 @@ import { Observable, map, BehaviorSubject } from 'rxjs';
 export class AvailabilityService {
   private absencesSubject = new BehaviorSubject<Absence[]>([]);
   private availabilitiesSubject = new BehaviorSubject<SingleDayAvailability[]>([]);
-  
+  private currentDoctorId: string | null = null;
+
   constructor(
     private firestore: FirestoreService,
-    private absenceHandler: AbsenceHandlerService
-  ) {}
+    private absenceHandler: AbsenceHandlerService,
+    private authService: AuthService
+  ) {
+    this.authService.currentUser$.subscribe(user => {
+      if (user && user.uid) {
+        this.setCurrentDoctor(user.uid);
+      }
+    });
+  }
+
+  setCurrentDoctor(doctorId: string) {
+    this.currentDoctorId = doctorId;
+    this.loadAbsences(doctorId);
+    this.loadAvailabilities(doctorId);
+  }
+
+  private ensureCurrentDoctor(): string {
+    if (!this.currentDoctorId) {
+      throw new Error('No doctor selected');
+    }
+    return this.currentDoctorId;
+  }
 
   getAbsences(): Observable<Absence[]> {
     return this.absencesSubject.asObservable();
   }
 
-  loadAbsences(): void {
-    this.firestore.getDocuments('absences')
-      .pipe(
-        map(absences => absences.map(absence => 
-          this.convertFromFirestoreAbsence(absence as FirestoreAbsence)
-        ))
-      ).subscribe(absences => {
-        this.absencesSubject.next(absences);
-      });
+  loadAbsences(doctorId: string): void {
+    this.firestore.getDocuments('absences', [
+      where('doctor_id', '==', doctorId)
+    ]).pipe(
+      map(absences => absences.map(absence => 
+        this.convertFromFirestoreAbsence(absence as FirestoreAbsence)
+      ))
+    ).subscribe(absences => {
+      this.absencesSubject.next(absences);
+    });
   }
 
   async addAbsence(absence: Absence): Promise<void> {
+    const doctorId = this.ensureCurrentDoctor();
     const firestoreAbsence = this.convertToFirestoreAbsence(absence);
     await this.firestore.addDocument('absences', firestoreAbsence);
     await this.updateAvailabilitiesForAbsence(this.formatDate(absence.date));
-    this.loadAbsences(); // Reload absences after adding new one
+    this.loadAbsences(doctorId);
   }
 
   isAbsent(date: Date): boolean {
@@ -98,6 +124,12 @@ export class AvailabilityService {
   }
 
   async saveSingleDayAvailability(availability: SingleDayAvailability): Promise<void> {
+    const doctorId = this.ensureCurrentDoctor();
+    availability.doctor_id = doctorId;
+    if (!doctorId) throw new Error('No doctor ID available');
+    
+    availability.doctor_id = doctorId;
+
     const existingAvailabilities = await this.fetchAvailabilities()
       .pipe(
         map(availabilities => availabilities.filter(a => 
@@ -110,7 +142,7 @@ export class AvailabilityService {
       // No existing availability, just save new one
       const firestoreAvailability = this.convertToFirestoreAvailability(availability);
       await this.firestore.addDocument('availabilities', firestoreAvailability);
-      this.loadAvailabilities();
+      this.loadAvailabilities(doctorId);
       return;
     }
 
@@ -145,7 +177,7 @@ export class AvailabilityService {
 
     const firestoreAvailability = this.convertToFirestoreAvailability(mergedAvailability);
     await this.firestore.addDocument('availabilities', firestoreAvailability);
-    this.loadAvailabilities();
+    this.loadAvailabilities(this.ensureCurrentDoctor());
   }
 
   private isTimeSlotContained(
@@ -213,14 +245,26 @@ export class AvailabilityService {
     return this.availabilitiesSubject.asObservable();
   }
 
-  loadAvailabilities(): void {
-    this.fetchAvailabilities().subscribe(availabilities => {
+  loadAvailabilities(doctorId: string): void {
+    this.firestore.getDocuments('availabilities', [
+      where('doctor_id', '==', doctorId)
+    ]).pipe(
+      map(availabilities => availabilities.map(availability => 
+        this.convertFromFirestoreAvailability(availability as FirestoreAvailability & { id: string })
+      ))
+    ).subscribe(availabilities => {
       this.availabilitiesSubject.next(availabilities);
     });
   }
 
+
   private fetchAvailabilities(): Observable<SingleDayAvailability[]> {
-    return this.firestore.getDocuments('availabilities').pipe(
+    if (!this.currentDoctorId) {
+      throw new Error('No doctor selected');
+    }
+    return this.firestore.getDocuments('availabilities', [
+      where('doctor_id', '==', this.currentDoctorId)
+    ]).pipe(
       map(availabilities => availabilities.map(availability => 
         this.convertFromFirestoreAvailability(availability as FirestoreAvailability & { id: string })
       ))
@@ -228,6 +272,7 @@ export class AvailabilityService {
   }
 
   private convertRecurringToSingleDay(recurring: RecurringAvailability): SingleDayAvailability[] {
+    const doctorId = this.ensureCurrentDoctor();
     const singleDayAvailabilities: SingleDayAvailability[] = [];
     const start = new Date(recurring.startDate);
     const end = new Date(recurring.endDate);
@@ -237,7 +282,7 @@ export class AvailabilityService {
       if (recurring.weekDays[dayName]) {
         singleDayAvailabilities.push({
           date: date,
-          doctor_id: 1, // Set appropriate doctor_id
+          doctor_id: doctorId,
           timeSlots: recurring.timeSlots
         });
       }
@@ -246,13 +291,14 @@ export class AvailabilityService {
   }
 
   async saveRecurringAvailability(availability: RecurringAvailability): Promise<void> {
+    const doctorId = this.ensureCurrentDoctor();
     const singleDayAvailabilities = this.convertRecurringToSingleDay(availability);
     const savePromises = singleDayAvailabilities.map(availability => {
       const firestoreAvailability = this.convertToFirestoreAvailability(availability);
       return this.firestore.addDocument('availabilities', firestoreAvailability);
     });
     await Promise.all(savePromises);
-    this.loadAvailabilities(); // Reload after save
+    this.loadAvailabilities(doctorId);
   }
 
   isSlotAvailable(date: Date, time: string): Observable<boolean> {

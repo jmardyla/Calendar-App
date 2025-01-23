@@ -3,6 +3,7 @@ import { Auth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signO
 import { FirestoreService } from './firestore.service';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { User } from '../models/user';
+import { map } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root'
@@ -64,7 +65,9 @@ export class AuthService {
   private async loadUserData(uid: string): Promise<void> {
     try {
       const users = await this.firestore.getDocuments('users').toPromise();
+      console.log('Loaded users:', users); // Debug log
       const user = users?.find(u => u.uid === uid);
+      console.log('Found user:', user); // Debug log
       if (user) {
         this.currentUserSubject.next(user as User);
       }
@@ -83,7 +86,16 @@ export class AuthService {
   }
 
   isDoctor(): boolean {
-    return this.currentUserSubject.value?.role === 'doctor';
+    const user = this.currentUserSubject.value;
+    console.log('Current user:', user); // Debug log
+    console.log('Is doctor:', user?.role === 'doctor'); // Debug log
+    return user?.role === 'doctor';
+  }
+
+  getDoctors(): Observable<User[]> {
+    return this.firestore.getDocuments('users').pipe(
+      map((users: User[]) => users.filter(user => user.role === 'doctor'))
+    );
   }
 
   isAdmin(): boolean {

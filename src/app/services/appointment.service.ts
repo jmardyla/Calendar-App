@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { Appointment } from '../models/appointment';
 import { FirestoreService } from './firestore.service';
 import { AvailabilityCheckerService } from './availability-checker.service';
+import { where } from '@angular/fire/firestore';
 
 @Injectable({
   providedIn: 'root'
@@ -10,24 +11,33 @@ import { AvailabilityCheckerService } from './availability-checker.service';
 export class AppointmentService {
   private appointmentsSubject = new BehaviorSubject<Appointment[]>([]);
   appointmentsChanged = this.appointmentsSubject.asObservable();
+  private currentDoctorId: string | null = null;
 
   constructor(
     private firestore: FirestoreService,
     private availabilityChecker: AvailabilityCheckerService
   ) {
-    this.loadAppointments();
+    this.reloadAppointments();
   }
 
-  loadAppointments() {
-    this.firestore.getDocuments('appointments')
-      .subscribe(appointments => {
-        const parsedAppointments = appointments.map(apt => ({
-          ...apt,
-          date: new Date(apt.date),
-          status: apt.status || 'scheduled'
-        })) as Appointment[];
-        this.appointmentsSubject.next(parsedAppointments);
-      });
+  loadAppointments(doctorId: string): void {
+    this.currentDoctorId = doctorId;
+    this.firestore.getDocuments('appointments', [
+      where('doctor_id', '==', doctorId)
+    ]).subscribe(appointments => {
+      const parsedAppointments = appointments.map(apt => ({
+        ...apt,
+        date: new Date(apt.date),
+        status: apt.status || 'scheduled'
+      })) as Appointment[];
+      this.appointmentsSubject.next(parsedAppointments);
+    });
+  }
+
+  private reloadAppointments(): void {
+    if (this.currentDoctorId) {
+      this.loadAppointments(this.currentDoctorId);
+    }
   }
 
   async cancelAppointmentsForDate(date: string): Promise<void> {
@@ -44,7 +54,7 @@ export class AppointmentService {
     );
 
     await Promise.all(updatePromises);
-    this.loadAppointments();
+    this.reloadAppointments();
   }
 
   getAllAppointments(): Appointment[] {
@@ -52,6 +62,8 @@ export class AppointmentService {
   }
 
   async createAppointment(appointment: Omit<Appointment, 'id'>): Promise<boolean> {
+    if (!appointment.doctor_id) return false;
+
     if (!await this.isTimeSlotAvailable(appointment.date, appointment.time, appointment.duration)) {
       return false;
     }
@@ -63,7 +75,7 @@ export class AppointmentService {
 
     try {
       await this.firestore.addDocument('appointments', firestoreAppointment);
-      this.loadAppointments(); // Reload appointments after adding new one
+      this.reloadAppointments(); // Reload appointments after adding new one
       return true;
     } catch (error) {
       console.error('Error creating appointment:', error);
@@ -126,7 +138,7 @@ export class AppointmentService {
   async deleteAppointment(id: string): Promise<boolean> {
     try {
       await this.firestore.deleteDocument('appointments', id);
-      this.loadAppointments(); // Reload appointments after deleting one
+      this.reloadAppointments(); // Reload appointments after deleting one
       return true;
     } catch (error) {
       console.error('Error deleting appointment:', error);
@@ -149,7 +161,7 @@ export class AppointmentService {
 
     try {
       await this.firestore.updateDocument('appointments', appointment.id, firestoreAppointment);
-      this.loadAppointments(); // Reload appointments after updating one
+      this.reloadAppointments(); // Reload appointments after updating one
       return true;
     } catch (error) {
       console.error('Error updating appointment:', error);

@@ -1,13 +1,14 @@
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
-import { map } from 'rxjs/operators';
+import { map, take } from 'rxjs/operators';
 
 export const authGuard = () => {
   const router = inject(Router);
   const authService = inject(AuthService);
 
   return authService.currentUser$.pipe(
+    take(1),
     map(user => {
       if (user) {
         return true;
