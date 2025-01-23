@@ -39,7 +39,7 @@ export class AppointmentFormComponent implements OnInit {
   }
 
   ngOnInit() {
-    // Use currentUser$ Observable instead of currentUserSubject
+    
     this.authService.currentUser$.pipe(take(1)).subscribe(currentUser => {
       if (currentUser) {
         this.appointmentForm.patchValue({
@@ -55,7 +55,7 @@ export class AppointmentFormComponent implements OnInit {
     if (this.appointmentForm.valid && this.selectedSlot) {
       const formValue = this.appointmentForm.value;
       
-      // Get current user data from Observable
+      
       const currentUser = await this.authService.currentUser$.pipe(take(1)).toPromise();
       
       const appointment = {

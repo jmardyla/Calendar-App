@@ -342,7 +342,6 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private loadAppointments() {
-    // Assuming you add a method in AppointmentService to get all appointments
     this.appointments = this.appointmentService.getAllAppointments();
   }
 }

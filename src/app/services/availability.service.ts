@@ -38,7 +38,7 @@ export class AvailabilityService {
     const firestoreAbsence = this.convertToFirestoreAbsence(absence);
     await this.firestore.addDocument('absences', firestoreAbsence);
     await this.updateAvailabilitiesForAbsence(this.formatDate(absence.date));
-    this.loadAbsences(); // Reload absences after adding new one
+    this.loadAbsences(); 
   }
 
   isAbsent(date: Date): boolean {
@@ -63,7 +63,7 @@ export class AvailabilityService {
   }
 
   private convertToFirestoreAvailability(availability: SingleDayAvailability): FirestoreAvailability {
-    // Use UTC date string and split to get just the date part
+    
     return {
       date: this.formatDate(availability.date),
       doctor_id: availability.doctor_id,
@@ -92,7 +92,7 @@ export class AvailabilityService {
   }
 
   private createDateFromString(dateString: string): Date {
-    // Create date using UTC to avoid timezone offsets
+    
     const [year, month, day] = dateString.split('-').map(Number);
     return new Date(year, month - 1, day);
   }
@@ -107,14 +107,14 @@ export class AvailabilityService {
       ).toPromise();
 
     if (!existingAvailabilities || existingAvailabilities.length === 0) {
-      // No existing availability, just save new one
+      
       const firestoreAvailability = this.convertToFirestoreAvailability(availability);
       await this.firestore.addDocument('availabilities', firestoreAvailability);
       this.loadAvailabilities();
       return;
     }
 
-    // Check if new availability is completely contained within existing one
+    
     const isContained = existingAvailabilities.some(existing => 
       this.isTimeSlotContained(availability.timeSlots, existing.timeSlots)
     );
@@ -123,20 +123,20 @@ export class AvailabilityService {
       throw new Error('This time slot is already covered by existing availability');
     }
 
-    // Merge overlapping availabilities
+    
     const mergedTimeSlots = this.mergeTimeSlots([
       ...existingAvailabilities.flatMap(e => e.timeSlots),
       ...availability.timeSlots
     ]);
 
-    // Delete existing availabilities
+    
     for (const existing of existingAvailabilities) {
       if (existing.id) {
         await this.firestore.deleteDocument('availabilities', existing.id);
       }
     }
 
-    // Save merged availability
+    
     const mergedAvailability = {
       date: availability.date,
       doctor_id: availability.doctor_id,
@@ -168,13 +168,13 @@ export class AvailabilityService {
   private mergeTimeSlots(slots: { start: string; end: string }[]): { start: string; end: string }[] {
     if (slots.length === 0) return [];
 
-    // Convert times to minutes for easier comparison
+    
     const timeRanges = slots.map(slot => ({
       start: this.timeToMinutes(slot.start),
       end: this.timeToMinutes(slot.end)
     }));
 
-    // Sort by start time
+    
     timeRanges.sort((a, b) => a.start - b.start);
 
     const merged: { start: number; end: number }[] = [timeRanges[0]];
@@ -183,15 +183,15 @@ export class AvailabilityService {
       const last = merged[merged.length - 1];
 
       if (current.start <= last.end) {
-        // Merge overlapping slots
+        
         last.end = Math.max(last.end, current.end);
       } else {
-        // Add non-overlapping slot
+        
         merged.push(current);
       }
     }
 
-    // Convert back to time strings
+    
     return merged.map(range => ({
       start: this.minutesToTime(range.start),
       end: this.minutesToTime(range.end)
@@ -237,7 +237,7 @@ export class AvailabilityService {
       if (recurring.weekDays[dayName]) {
         singleDayAvailabilities.push({
           date: date,
-          doctor_id: 1, // Set appropriate doctor_id
+          doctor_id: 1, 
           timeSlots: recurring.timeSlots
         });
       }
@@ -252,7 +252,7 @@ export class AvailabilityService {
       return this.firestore.addDocument('availabilities', firestoreAvailability);
     });
     await Promise.all(savePromises);
-    this.loadAvailabilities(); // Reload after save
+    this.loadAvailabilities(); 
   }
 
   isSlotAvailable(date: Date, time: string): Observable<boolean> {

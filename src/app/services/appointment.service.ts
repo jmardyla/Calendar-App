@@ -63,7 +63,7 @@ export class AppointmentService {
 
     try {
       await this.firestore.addDocument('appointments', firestoreAppointment);
-      this.loadAppointments(); // Reload appointments after adding new one
+      this.loadAppointments();
       return true;
     } catch (error) {
       console.error('Error creating appointment:', error);
@@ -72,7 +72,6 @@ export class AppointmentService {
   }
 
   private async isTimeSlotAvailable(date: Date, startTime: string, duration: number): Promise<boolean> {
-    // Check each 30-minute slot within the appointment duration
     const slots = duration / 30;
     const [startHour, startMinute] = startTime.split(':').map(Number);
     
@@ -89,7 +88,6 @@ export class AppointmentService {
       if (!isAvailable) return false;
     }
 
-    // Check for conflicts with existing appointments
     const existingAppointments = this.appointmentsSubject.value;
     const hasConflict = existingAppointments.some(apt => 
       this.hasTimeConflict(apt, { date, time: startTime, duration })
@@ -126,7 +124,7 @@ export class AppointmentService {
   async deleteAppointment(id: string): Promise<boolean> {
     try {
       await this.firestore.deleteDocument('appointments', id);
-      this.loadAppointments(); // Reload appointments after deleting one
+      this.loadAppointments();
       return true;
     } catch (error) {
       console.error('Error deleting appointment:', error);
@@ -149,7 +147,7 @@ export class AppointmentService {
 
     try {
       await this.firestore.updateDocument('appointments', appointment.id, firestoreAppointment);
-      this.loadAppointments(); // Reload appointments after updating one
+      this.loadAppointments();
       return true;
     } catch (error) {
       console.error('Error updating appointment:', error);

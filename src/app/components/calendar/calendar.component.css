@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
 
 .calendar-container {
-    width: calc(100% - 40px); /* Add side margins */
+    width: calc(100% - 40px);
     max-width: 1200px;
     margin: 20px auto;
     padding: 20px;
@@ -28,16 +28,16 @@
 .calendar-grid {
     display: grid;
     grid-template-columns: 100px repeat(var(--visible-columns, 5), 1fr);
-    grid-template-rows: 60px repeat(48, 40px); /* 1 row for header + 48 rows for time slots */
+    grid-template-rows: 60px repeat(48, 40px);
     gap: 1px;
     background-color: #e0e0e0;
     border-radius: 8px;
     overflow: auto;
     height: 700px;
     position: relative;
-    padding-top: 0;  /* Remove padding */
+    padding-top: 0;
     transition: all 0.3s ease;
-    margin-right: 20px; /* Add right margin */
+    margin-right: 20px;
 }
 
 @media screen and (max-width: 1200px) {
@@ -81,15 +81,15 @@
 .time-header, .day-header {
     background-color: #3498db;
     color: white;
-    padding: 10px;  /* Reduced padding */
+    padding: 10px;
     font-weight: 500;
     font-size: 20px;
     letter-spacing: 0.5px;
     text-align: center;
     position: sticky;
     top: 0;
-    z-index: 3;  /* Increased z-index */
-    height: 40px;  /* Match grid-auto-rows */
+    z-index: 3;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -99,7 +99,7 @@
 .time-header {
     position: sticky;
     left: 0;
-    z-index: 4;  /* Highest z-index */
+    z-index: 4;
 }
 
 .time-cell {
@@ -115,12 +115,12 @@
     position: sticky;
     left: 0;
     z-index: 2;
-    grid-row: span 2;  /* Make cell span two rows */
-    top: 40px; /* Adjust top position to be below the header */
+    grid-row: span 2;
+    top: 40px;
 }
 
 .grid-content {
-    grid-row-start: 2;  /* Start content from second row */
+    grid-row-start: 2;
 }
 
 .grid-cell {
@@ -130,8 +130,8 @@
 }
 
 .grid-cell.available {
-    border-left: 4px solid #4CAF50;  /* Add green stripe */
-    padding-left: 4px;  /* Compensate for border to maintain alignment */
+    border-left: 4px solid #4CAF50;
+    padding-left: 4px;
 }
 
 .grid-cell:nth-child(11n + 8),
@@ -184,7 +184,7 @@
     position: absolute;
     top: 4px;
     left: 4px;
-    font-size: 12px;  /* Slightly smaller font for better fit */
+    font-size: 12px;
     color: #999;
     font-weight: 300;
 }
@@ -344,7 +344,6 @@
   border-left: 4px solid #2196f3;
 }
 
-/* Remove or comment out these old styles if they exist */
 /* .absent-slot { ... } */
 /* .absent-slot::before { ... } */
 /* .absent-slot:hover::before { ... } */

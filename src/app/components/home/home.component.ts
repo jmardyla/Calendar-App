@@ -35,6 +35,41 @@ import { AuthService } from '../../services/auth.service';
       padding: 20px;
       position: relative;
     }
+
+    .add-availability-button {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  padding: 10px 20px;
+  background-color: #3498db;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.add-availability-button:hover {
+  background-color: #2980b9;
+}
+
+.add-absence-button {
+  position: fixed;
+  bottom: 20px;
+  right: 160px;
+  padding: 10px 20px;
+  background-color: #f44336;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.add-absence-button:hover {
+  background-color: #d32f2f;
+}
+
   `]
 })
 export class HomeComponent {

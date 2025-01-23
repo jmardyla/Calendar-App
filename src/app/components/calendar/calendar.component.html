@@ -7,7 +7,6 @@
       </div>
     </div>
     <div class="calendar-grid">
-      <!-- Header row -->
       <div class="time-header"></div>
       <div *ngFor="let day of weekDays" 
            class="day-header" 
@@ -19,7 +18,6 @@
         {{ day.label }}
       </div>
       
-      <!-- Time slots -->
       <ng-container *ngFor="let hour of hours; let i = index">
         <div class="time-cell" *ngIf="i % 2 === 0" [style.grid-column]="1">
           {{ hour.split(':')[0] + ':00' }}

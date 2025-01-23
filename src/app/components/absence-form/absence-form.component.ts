@@ -19,7 +19,7 @@ export class AbsenceFormComponent {
   constructor(private availabilityService: AvailabilityService) {}
 
   submitAbsence() {
-    const absence: Absence = { date: new Date(this.absenceDate), doctor_id: 1 }; // Replace 1 with the appropriate doctor_id
+    const absence: Absence = { date: new Date(this.absenceDate), doctor_id: 1 }; 
     this.availabilityService.addAbsence(absence);
     this.absenceDate = '';
     this.closeForm();

@@ -17,13 +17,13 @@ export class AvailabilityFormComponent {
   @Input() isVisible = false;
   @Output() isVisibleChange = new EventEmitter<boolean>();
 
-  // Internal form model with the structure the form uses
+  
   private formSingleDayAvailability = {
     date: '',
     timeSlots: [{ start: '', end: '' }]
   };
 
-  // Getter/setter to handle conversion between form model and API model
+  
   get singleDayAvailability() {
     return this.formSingleDayAvailability;
   }
@@ -124,7 +124,7 @@ export class AvailabilityFormComponent {
       await this.availabilityService.saveSingleDayAvailability(apiSingleDayAvailability);
       await this.availabilityService.saveRecurringAvailability(this.recurringAvailability);
       
-      // Reset form and close only if successful
+      
       this.formSingleDayAvailability = {
         date: '',
         timeSlots: [{ start: '', end: '' }]
@@ -139,7 +139,7 @@ export class AvailabilityFormComponent {
 
   private createDateFromString(dateString: string): Date {
     const [year, month, day] = dateString.split('-').map(Number);
-    // Create date in local timezone
+    
     return new Date(year, month - 1, day);
   }
 }

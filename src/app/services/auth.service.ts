@@ -15,7 +15,6 @@ export class AuthService {
     private auth: Auth,
     private firestore: FirestoreService
   ) {
-    // Listen to auth state changes
     this.auth.onAuthStateChanged(user => {
       if (user) {
         this.loadUserData(user.uid);
@@ -30,10 +29,9 @@ export class AuthService {
       const credential = await createUserWithEmailAndPassword(this.auth, email, password);
       const uid = credential.user.uid;
       
-      // Save additional user data to Firestore
       await this.firestore.addDocument('users', {
         uid,
-        ...userData  // userData already contains the email field
+        ...userData
       });
     } catch (error) {
       console.error('Registration error:', error);
