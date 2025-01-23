@@ -3,6 +3,9 @@ import { CommonModule } from '@angular/common';
 import { AvailabilityService } from '../../services/availability.service';
 import { AppointmentFormComponent } from '../appointment-form/appointment-form.component';
 import { AppointmentService } from '../../services/appointment.service';
+import { Appointment } from '../../models/appointment';
+import { Absence } from '../../models/absence';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-calendar',
@@ -22,6 +25,13 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   private currentPage: number = 0;
   showAppointmentForm = false;
   selectedSlot: { date: Date; time: string } | null = null;
+  private availabilities: any[] = [];
+  private appointments: Appointment[] = [];
+  private subscription: any;
+  private absences: Absence[] = [];
+  private absenceSubscription: Subscription;
+  private availabilitySubscription: Subscription;
+  private appointmentSubscription: Subscription;
 
   constructor(
     private availabilityService: AvailabilityService,
@@ -34,6 +44,24 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Add window resize listener
     window.addEventListener('resize', this.handleResize.bind(this));
+
+    this.absenceSubscription = this.availabilityService.getAbsences()
+      .subscribe(absences => {
+        this.absences = absences;
+        this.weekDays = this.getWeekDays(); // Force re-render
+      });
+
+    this.availabilitySubscription = this.availabilityService.getAvailabilityUpdates()
+      .subscribe(availabilities => {
+        this.availabilities = availabilities;
+        this.weekDays = this.getWeekDays(); // Force re-render
+      });
+
+    this.appointmentSubscription = this.appointmentService.appointmentsChanged
+      .subscribe(appointments => {
+        this.appointments = appointments;
+        this.weekDays = this.getWeekDays(); // Force re-render
+      });
   }
 
   private getHours(): string[] {
@@ -49,6 +77,15 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     const today = new Date();
     this.month = today.toLocaleString('default', { month: 'long' });
     this.year = today.getFullYear();
+    this.availabilityService.loadAvailabilities(); // Load initial availabilities
+    this.availabilityService.loadAbsences(); // Load initial absences
+    this.loadAppointments();
+    this.appointmentService.loadAppointments(); // Load initial appointments
+    
+    // Subscribe to appointment updates
+    this.subscription = this.appointmentService.appointmentsChanged.subscribe(() => {
+      this.loadAppointments();
+    });
   }
 
   ngAfterViewInit() {
@@ -68,6 +105,18 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
       clearInterval(this.timeUpdateInterval);
     }
     window.removeEventListener('resize', this.handleResize.bind(this));
+    if (this.subscription) {
+      this.subscription.unsubscribe();
+    }
+    if (this.absenceSubscription) {
+      this.absenceSubscription.unsubscribe();
+    }
+    if (this.availabilitySubscription) {
+      this.availabilitySubscription.unsubscribe();
+    }
+    if (this.appointmentSubscription) {
+      this.appointmentSubscription.unsubscribe();
+    }
   }
 
   private scrollToCurrentTime() {
@@ -181,7 +230,31 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   isSlotAvailable(day: { label: string; column: number; date: Date }, time: string): boolean {
-    return this.availabilityService.isSlotAvailable(day.date, time);
+    const dayDate = new Date(day.date);
+    dayDate.setHours(0, 0, 0, 0);
+    
+    const availability = this.availabilities.find(a => {
+      const availDate = new Date(a.date);
+      availDate.setHours(0, 0, 0, 0);
+      return availDate.getTime() === dayDate.getTime();
+    });
+    
+    if (!availability) return false;
+    return this.isTimeInSlots(time, availability.timeSlots);
+  }
+
+  private isTimeInSlots(time: string, slots: { start: string, end: string }[]): boolean {
+    return slots.some(slot => {
+      const [slotStartHour, slotStartMinute] = slot.start.split(':').map(Number);
+      const [slotEndHour, slotEndMinute] = slot.end.split(':').map(Number);
+      const [timeHour, timeMinute] = time.split(':').map(Number);
+
+      const slotStartMinutes = slotStartHour * 60 + slotStartMinute;
+      const slotEndMinutes = slotEndHour * 60 + slotEndMinute;
+      const timeMinutes = timeHour * 60 + timeMinute;
+
+      return timeMinutes >= slotStartMinutes && timeMinutes < slotEndMinutes;
+    });
   }
 
   isDayAbsent(day: { label: string; column: number; date: Date }): boolean {
@@ -195,11 +268,45 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   isSlotBooked(day: { date: Date }, time: string): boolean {
-    return this.appointmentService.isTimeSlotBooked(day.date, time);
+    const dayDate = new Date(day.date);
+    dayDate.setHours(0, 0, 0, 0);
+    
+    return this.appointments.some(apt => {
+      const aptDate = new Date(apt.date);
+      aptDate.setHours(0, 0, 0, 0);
+
+      if (aptDate.getTime() !== dayDate.getTime()) return false;
+
+      const [aptHour, aptMinute] = apt.time.split(':').map(Number);
+      const [slotHour, slotMinute] = time.split(':').map(Number);
+
+      const aptStart = aptHour * 60 + aptMinute;
+      const aptEnd = aptStart + apt.duration;
+      const slotTime = slotHour * 60 + slotMinute;
+
+      return slotTime >= aptStart && slotTime < aptEnd;
+    });
   }
 
-  getAppointmentInfo(day: { date: Date }, time: string) {
-    return this.appointmentService.getAppointmentsForTimeSlot(day.date, time);
+  getAppointmentInfo(day: { date: Date }, time: string): Appointment | undefined {
+    const dayDate = new Date(day.date);
+    dayDate.setHours(0, 0, 0, 0);
+    
+    return this.appointments.find(apt => {
+      const aptDate = new Date(apt.date);
+      aptDate.setHours(0, 0, 0, 0);
+
+      if (aptDate.getTime() !== dayDate.getTime()) return false;
+
+      const [aptHour, aptMinute] = apt.time.split(':').map(Number);
+      const [slotHour, slotMinute] = time.split(':').map(Number);
+
+      const aptStart = aptHour * 60 + aptMinute;
+      const aptEnd = aptStart + apt.duration;
+      const slotTime = slotHour * 60 + slotMinute;
+
+      return slotTime >= aptStart && slotTime < aptEnd;
+    });
   }
 
   onSlotClick(day: { date: Date }, time: string) {
@@ -215,7 +322,13 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   onAppointmentComplete() {
     this.showAppointmentForm = false;
     this.selectedSlot = null;
-    // Refresh the calendar view
+    this.availabilityService.loadAvailabilities();
+    this.loadAppointments();
     this.weekDays = this.getWeekDays();
+  }
+
+  private loadAppointments() {
+    // Assuming you add a method in AppointmentService to get all appointments
+    this.appointments = this.appointmentService.getAllAppointments();
   }
 }

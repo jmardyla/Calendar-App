@@ -17,10 +17,24 @@ export class AvailabilityFormComponent {
   @Input() isVisible = false;
   @Output() isVisibleChange = new EventEmitter<boolean>();
 
-  singleDayAvailability: SingleDayAvailability = { date: '', timeSlots: [{ start: '', end: '' }] };
+  // Internal form model with the structure the form uses
+  private formSingleDayAvailability = {
+    date: '',
+    timeSlots: [{ start: '', end: '' }]
+  };
+
+  // Getter/setter to handle conversion between form model and API model
+  get singleDayAvailability() {
+    return this.formSingleDayAvailability;
+  }
+  set singleDayAvailability(value) {
+    this.formSingleDayAvailability = value;
+  }
+
   recurringAvailability: RecurringAvailability = { startDate: '', endDate: '', weekDays: {}, timeSlots: [{ start: '', end: '' }] };
   weekDays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek'];
   timeOptions: string[] = [];
+  errorMessage: string | null = null;
 
   constructor(private availabilityService: AvailabilityService) {
     this.generateTimeOptions();
@@ -89,19 +103,43 @@ export class AvailabilityFormComponent {
   }
 
   closeForm() {
+    this.errorMessage = null;
     this.isVisible = false;
     this.isVisibleChange.emit(false);
   }
 
-  submitAvailability() {
+  async submitAvailability() {
     if (this.canSubmitForm()) {
       alert('Please ensure all time slots have valid start and end times');
       return;
     }
-    this.availabilityService.saveSingleDayAvailability(this.singleDayAvailability);
-    this.availabilityService.saveRecurringAvailability(this.recurringAvailability);
-    this.singleDayAvailability = { date: '', timeSlots: [{ start: '', end: '' }] };
-    this.recurringAvailability = { startDate: '', endDate: '', weekDays: {}, timeSlots: [{ start: '', end: '' }] };
-    this.closeForm();
+
+    try {
+      const apiSingleDayAvailability: SingleDayAvailability = {
+        date: this.createDateFromString(this.formSingleDayAvailability.date),
+        doctor_id: 1,
+        timeSlots: this.formSingleDayAvailability.timeSlots.map(slot => ({ start: slot.start, end: slot.end }))
+      };
+
+      await this.availabilityService.saveSingleDayAvailability(apiSingleDayAvailability);
+      await this.availabilityService.saveRecurringAvailability(this.recurringAvailability);
+      
+      // Reset form and close only if successful
+      this.formSingleDayAvailability = {
+        date: '',
+        timeSlots: [{ start: '', end: '' }]
+      };
+      this.recurringAvailability = { startDate: '', endDate: '', weekDays: {}, timeSlots: [{ start: '', end: '' }] };
+      this.errorMessage = null;
+      this.closeForm();
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
+    }
+  }
+
+  private createDateFromString(dateString: string): Date {
+    const [year, month, day] = dateString.split('-').map(Number);
+    // Create date in local timezone
+    return new Date(year, month - 1, day);
   }
 }

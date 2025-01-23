@@ -2,68 +2,273 @@ import { Injectable } from '@angular/core';
 import { SingleDayAvailability } from '../models/single-day-availability';
 import { RecurringAvailability } from '../models/recurring-availability';
 import { Absence } from '../models/absence';
+import { FirestoreService } from './firestore.service';
+import { FirestoreAvailability, FirestoreAbsence } from '../models/firestore';
+import { Observable, map, BehaviorSubject } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AvailabilityService {
-  private singleDayAvailabilities: SingleDayAvailability[] = [];
-  private recurringAvailabilities: RecurringAvailability[] = [];
-  private absences: Absence[] = [];
+  private absencesSubject = new BehaviorSubject<Absence[]>([]);
+  private availabilitiesSubject = new BehaviorSubject<SingleDayAvailability[]>([]);
+  
+  constructor(private firestore: FirestoreService) {}
 
-  saveSingleDayAvailability(availability: SingleDayAvailability): void {
-    this.singleDayAvailabilities.push(availability);
+  getAbsences(): Observable<Absence[]> {
+    return this.absencesSubject.asObservable();
   }
 
-  saveRecurringAvailability(availability: RecurringAvailability): void {
-    this.recurringAvailabilities.push(availability);
+  loadAbsences(): void {
+    this.firestore.getDocuments('absences')
+      .pipe(
+        map(absences => absences.map(absence => 
+          this.convertFromFirestoreAbsence(absence as FirestoreAbsence)
+        ))
+      ).subscribe(absences => {
+        this.absencesSubject.next(absences);
+      });
   }
 
-  getSingleDayAvailabilities(): SingleDayAvailability[] {
-    return this.singleDayAvailabilities;
-  }
-
-  getRecurringAvailabilities(): RecurringAvailability[] {
-    return this.recurringAvailabilities;
-  }
-
-  addAbsence(absence: Absence): void {
-    this.absences.push(absence);
-    this.updateAvailabilitiesForAbsence(absence.date);
-  }
-
-  isSlotAvailable(date: Date, time: string): boolean {
-    // First check single day availabilities
-    const dateStr = date.toISOString().split('T')[0];
-    const singleDayMatch = this.singleDayAvailabilities.find(
-      availability => availability.date === dateStr
-    );
-
-    if (singleDayMatch) {
-      return this.isTimeInSlots(time, singleDayMatch.timeSlots);
-    }
-
-    // Then check recurring availabilities
-    const dayOfWeek = this.getDayName(date.getDay());
-    const recurringMatch = this.recurringAvailabilities.find(availability => {
-      const startDate = new Date(availability.startDate);
-      const endDate = new Date(availability.endDate);
-      return date >= startDate && 
-             date <= endDate && 
-             availability.weekDays[dayOfWeek];
-    });
-
-    if (recurringMatch) {
-      return this.isTimeInSlots(time, recurringMatch.timeSlots);
-    }
-
-    return false;
+  async addAbsence(absence: Absence): Promise<void> {
+    const firestoreAbsence = this.convertToFirestoreAbsence(absence);
+    await this.firestore.addDocument('absences', firestoreAbsence);
+    await this.updateAvailabilitiesForAbsence(this.formatDate(absence.date));
+    this.loadAbsences(); // Reload absences after adding new one
   }
 
   isAbsent(date: Date): boolean {
-    const dateString = date.toISOString().split('T')[0];
-    return this.absences.some(absence => absence.date === dateString);
+    const formattedDate = this.formatDate(date);
+    return this.absencesSubject.value.some(absence => 
+      this.formatDate(absence.date) === formattedDate
+    );
   }
+
+  private convertToFirestoreAbsence(absence: Absence): FirestoreAbsence {
+    return {
+      date: this.formatDate(absence.date),
+      doctor_id: absence.doctor_id
+    };
+  }
+
+  private convertFromFirestoreAbsence(firestoreAbsence: FirestoreAbsence): Absence {
+    return {
+      date: new Date(firestoreAbsence.date),
+      doctor_id: firestoreAbsence.doctor_id
+    };
+  }
+
+  private convertToFirestoreAvailability(availability: SingleDayAvailability): FirestoreAvailability {
+    // Use UTC date string and split to get just the date part
+    return {
+      date: this.formatDate(availability.date),
+      doctor_id: availability.doctor_id,
+      timeslots: availability.timeSlots.map(slot => `${slot.start}-${slot.end}`)
+    };
+  }
+
+  private formatDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  
+
+  private convertFromFirestoreAvailability(firestoreAvailability: FirestoreAvailability & { id: string }): SingleDayAvailability {
+    return {
+      id: firestoreAvailability.id,
+      date: this.createDateFromString(firestoreAvailability.date),
+      doctor_id: firestoreAvailability.doctor_id,
+      timeSlots: firestoreAvailability.timeslots.map(slot => {
+        const [start, end] = slot.split('-');
+        return { start, end };
+      })
+    };
+  }
+
+  private createDateFromString(dateString: string): Date {
+    // Create date using UTC to avoid timezone offsets
+    const [year, month, day] = dateString.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  async saveSingleDayAvailability(availability: SingleDayAvailability): Promise<void> {
+    const existingAvailabilities = await this.fetchAvailabilities()
+      .pipe(
+        map(availabilities => availabilities.filter(a => 
+          this.formatDate(a.date) === this.formatDate(availability.date) &&
+          a.doctor_id === availability.doctor_id
+        ))
+      ).toPromise();
+
+    if (!existingAvailabilities || existingAvailabilities.length === 0) {
+      // No existing availability, just save new one
+      const firestoreAvailability = this.convertToFirestoreAvailability(availability);
+      await this.firestore.addDocument('availabilities', firestoreAvailability);
+      this.loadAvailabilities();
+      return;
+    }
+
+    // Check if new availability is completely contained within existing one
+    const isContained = existingAvailabilities.some(existing => 
+      this.isTimeSlotContained(availability.timeSlots, existing.timeSlots)
+    );
+
+    if (isContained) {
+      throw new Error('This time slot is already covered by existing availability');
+    }
+
+    // Merge overlapping availabilities
+    const mergedTimeSlots = this.mergeTimeSlots([
+      ...existingAvailabilities.flatMap(e => e.timeSlots),
+      ...availability.timeSlots
+    ]);
+
+    // Delete existing availabilities
+    for (const existing of existingAvailabilities) {
+      if (existing.id) {
+        await this.firestore.deleteDocument('availabilities', existing.id);
+      }
+    }
+
+    // Save merged availability
+    const mergedAvailability = {
+      date: availability.date,
+      doctor_id: availability.doctor_id,
+      timeSlots: mergedTimeSlots
+    };
+
+    const firestoreAvailability = this.convertToFirestoreAvailability(mergedAvailability);
+    await this.firestore.addDocument('availabilities', firestoreAvailability);
+    this.loadAvailabilities();
+  }
+
+  private isTimeSlotContained(
+    newSlots: { start: string; end: string }[],
+    existingSlots: { start: string; end: string }[]
+  ): boolean {
+    return newSlots.every(newSlot => {
+      const newStart = this.timeToMinutes(newSlot.start);
+      const newEnd = this.timeToMinutes(newSlot.end);
+
+      return existingSlots.some(existingSlot => {
+        const existingStart = this.timeToMinutes(existingSlot.start);
+        const existingEnd = this.timeToMinutes(existingSlot.end);
+
+        return newStart >= existingStart && newEnd <= existingEnd;
+      });
+    });
+  }
+
+  private mergeTimeSlots(slots: { start: string; end: string }[]): { start: string; end: string }[] {
+    if (slots.length === 0) return [];
+
+    // Convert times to minutes for easier comparison
+    const timeRanges = slots.map(slot => ({
+      start: this.timeToMinutes(slot.start),
+      end: this.timeToMinutes(slot.end)
+    }));
+
+    // Sort by start time
+    timeRanges.sort((a, b) => a.start - b.start);
+
+    const merged: { start: number; end: number }[] = [timeRanges[0]];
+
+    for (const current of timeRanges.slice(1)) {
+      const last = merged[merged.length - 1];
+
+      if (current.start <= last.end) {
+        // Merge overlapping slots
+        last.end = Math.max(last.end, current.end);
+      } else {
+        // Add non-overlapping slot
+        merged.push(current);
+      }
+    }
+
+    // Convert back to time strings
+    return merged.map(range => ({
+      start: this.minutesToTime(range.start),
+      end: this.minutesToTime(range.end)
+    }));
+  }
+
+  private timeToMinutes(time: string): number {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+  }
+
+  private minutesToTime(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
+  }
+
+  getAvailabilityUpdates(): Observable<SingleDayAvailability[]> {
+    return this.availabilitiesSubject.asObservable();
+  }
+
+  loadAvailabilities(): void {
+    this.fetchAvailabilities().subscribe(availabilities => {
+      this.availabilitiesSubject.next(availabilities);
+    });
+  }
+
+  private fetchAvailabilities(): Observable<SingleDayAvailability[]> {
+    return this.firestore.getDocuments('availabilities').pipe(
+      map(availabilities => availabilities.map(availability => 
+        this.convertFromFirestoreAvailability(availability as FirestoreAvailability & { id: string })
+      ))
+    );
+  }
+
+  private convertRecurringToSingleDay(recurring: RecurringAvailability): SingleDayAvailability[] {
+    const singleDayAvailabilities: SingleDayAvailability[] = [];
+    const start = new Date(recurring.startDate);
+    const end = new Date(recurring.endDate);
+
+    for (let date = start; date <= end; date.setDate(date.getDate() + 1)) {
+      const dayName = this.getDayName(date.getDay());
+      if (recurring.weekDays[dayName]) {
+        singleDayAvailabilities.push({
+          date: date,
+          doctor_id: 1, // Set appropriate doctor_id
+          timeSlots: recurring.timeSlots
+        });
+      }
+    }
+    return singleDayAvailabilities;
+  }
+
+  async saveRecurringAvailability(availability: RecurringAvailability): Promise<void> {
+    const singleDayAvailabilities = this.convertRecurringToSingleDay(availability);
+    const savePromises = singleDayAvailabilities.map(availability => {
+      const firestoreAvailability = this.convertToFirestoreAvailability(availability);
+      return this.firestore.addDocument('availabilities', firestoreAvailability);
+    });
+    await Promise.all(savePromises);
+    this.loadAvailabilities(); // Reload after save
+  }
+
+  isSlotAvailable(date: Date, time: string): Observable<boolean> {
+    return this.availabilitiesSubject.pipe(
+      map(availabilities => {
+        const dateToCheck = new Date(date);
+        dateToCheck.setHours(0, 0, 0, 0);
+        
+        const availability = availabilities.find(a => {
+          const availDate = new Date(a.date);
+          availDate.setHours(0, 0, 0, 0);
+          return availDate.getTime() === dateToCheck.getTime();
+        });
+        
+        if (!availability) return false;
+        return this.isTimeInSlots(time, availability.timeSlots);
+      })
+    );
+  }
+
 
   private isTimeInSlots(time: string, slots: { start: string, end: string }[]): boolean {
     return slots.some(slot => {
@@ -84,22 +289,18 @@ export class AvailabilityService {
     return days[dayIndex];
   }
 
-  private updateAvailabilitiesForAbsence(date: string): void {
-    // Remove single-day availabilities that conflict with the absence
-    this.singleDayAvailabilities = this.singleDayAvailabilities.filter(
-      availability => availability.date !== date
-    );
+  async updateAvailabilitiesForAbsence(date: string): Promise<void> {
+    const availabilities = await this.firestore.getDocuments('availabilities').pipe(
+      map(availabilities => availabilities.filter(a => 
+        new Date((a as FirestoreAvailability).date).toISOString().split('T')[0] === date
+      ))
+    ).toPromise();
 
-    // Update recurring availabilities to exclude the absence date
-    this.recurringAvailabilities.forEach(availability => {
-      const startDate = new Date(availability.startDate);
-      const endDate = new Date(availability.endDate);
-      const absenceDate = new Date(date);
-
-      if (absenceDate >= startDate && absenceDate <= endDate) {
-        const weekDay = absenceDate.toLocaleString('default', { weekday: 'long' });
-        availability.weekDays[weekDay] = false;
-      }
-    });
+    if (availabilities && availabilities.length > 0) {
+      const promises = availabilities.map(availability => 
+        this.firestore.deleteDocument('availabilities', availability['id'])
+      );
+      await Promise.all(promises);
+    }
   }
 }

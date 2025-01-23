@@ -1,95 +1,102 @@
 import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import { Appointment } from '../models/appointment';
+import { FirestoreService } from './firestore.service';
 import { AvailabilityService } from './availability.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AppointmentService {
-  private appointments: Appointment[] = [];
+  private appointmentsSubject = new BehaviorSubject<Appointment[]>([]);
+  appointmentsChanged = this.appointmentsSubject.asObservable();
 
-  constructor(private availabilityService: AvailabilityService) {}
+  constructor(
+    private availabilityService: AvailabilityService, 
+    private firestore: FirestoreService
+  ) {
+    this.loadAppointments();
+  }
 
-  createAppointment(appointment: Omit<Appointment, 'id'>): boolean {
-    // Check if the time slot(s) are available
-    if (!this.isTimeSlotAvailable(appointment.date, appointment.time, appointment.duration)) {
+  loadAppointments() {
+    this.firestore.getDocuments('appointments')
+      .subscribe(appointments => {
+        const parsedAppointments = appointments.map(apt => ({
+          ...apt,
+          date: new Date(apt.date)
+        })) as Appointment[];
+        this.appointmentsSubject.next(parsedAppointments);
+      });
+  }
+
+  getAllAppointments(): Appointment[] {
+    return this.appointmentsSubject.value;
+  }
+
+  async createAppointment(appointment: Omit<Appointment, 'id'>): Promise<boolean> {
+    if (!await this.isTimeSlotAvailable(appointment.date, appointment.time, appointment.duration)) {
       return false;
     }
 
-    const newAppointment: Appointment = {
+    const firestoreAppointment = {
       ...appointment,
-      id: this.generateId()
+      date: appointment.date.toISOString().split('T')[0]
     };
 
-    this.appointments.push(newAppointment);
-    return true;
+    try {
+      await this.firestore.addDocument('appointments', firestoreAppointment);
+      this.loadAppointments(); // Reload appointments after adding new one
+      return true;
+    } catch (error) {
+      console.error('Error creating appointment:', error);
+      return false;
+    }
   }
 
-  getAppointments(date: Date): Appointment[] {
-    return this.appointments.filter(appointment => 
-      this.isSameDay(new Date(appointment.date), date)
-    );
-  }
-
-  getAppointmentsForTimeSlot(date: Date, time: string): Appointment | null {
-    return this.appointments.find(apt => {
-      const aptDate = new Date(apt.date);
-      const isSameDay = aptDate.getDate() === date.getDate() &&
-                       aptDate.getMonth() === date.getMonth() &&
-                       aptDate.getFullYear() === date.getFullYear();
+  private async isTimeSlotAvailable(date: Date, startTime: string, duration: number): Promise<boolean> {
+    // Check each 30-minute slot within the appointment duration
+    const slots = duration / 30;
+    const [startHour, startMinute] = startTime.split(':').map(Number);
+    
+    for (let i = 0; i < slots; i++) {
+      const currentMinutes = startHour * 60 + startMinute + (i * 30);
+      const currentTime = `${Math.floor(currentMinutes / 60).toString().padStart(2, '0')}:${
+        (currentMinutes % 60).toString().padStart(2, '0')}`;
       
-      if (!isSameDay) return false;
+      const isAvailable = await new Promise<boolean>(resolve => {
+        this.availabilityService.isSlotAvailable(date, currentTime)
+          .subscribe(available => resolve(available));
+      });
 
-      const [timeHour, timeMinute] = time.split(':').map(Number);
-      const [aptHour, aptMinute] = apt.time.split(':').map(Number);
-      const timeInMinutes = timeHour * 60 + timeMinute;
-      const aptStartInMinutes = aptHour * 60 + aptMinute;
-      const aptEndInMinutes = aptStartInMinutes + apt.duration;
-
-      return timeInMinutes >= aptStartInMinutes && timeInMinutes < aptEndInMinutes;
-    }) || null;
-  }
-
-  isTimeSlotBooked(date: Date, time: string): boolean {
-    return this.getAppointmentsForTimeSlot(date, time) !== null;
-  }
-
-  private isTimeSlotAvailable(date: Date, startTime: string, duration: number): boolean {
-    const [hours, minutes] = startTime.split(':').map(Number);
-    const endTime = new Date(date);
-    endTime.setHours(hours);
-    endTime.setMinutes(minutes + duration);
-
-    // Check if the entire duration is within available time slots
-    for (let time = new Date(date); time < endTime; time.setMinutes(time.getMinutes() + 30)) {
-      const timeString = `${time.getHours().toString().padStart(2, '0')}:${
-        time.getMinutes().toString().padStart(2, '0')}`;
-      
-      // Check both availability and existing appointments
-      if (!this.availabilityService.isSlotAvailable(date, timeString) ||
-          this.isSlotBooked(date, timeString)) {
-        return false;
-      }
+      if (!isAvailable) return false;
     }
 
-    return true;
+    // Check for conflicts with existing appointments
+    const existingAppointments = this.appointmentsSubject.value;
+    const hasConflict = existingAppointments.some(apt => 
+      this.hasTimeConflict(apt, { date, time: startTime, duration })
+    );
+
+    return !hasConflict;
   }
 
-  private isSlotBooked(date: Date, time: string): boolean {
-    return this.appointments.some(appointment => {
-      if (!this.isSameDay(new Date(appointment.date), date)) {
-        return false;
-      }
+  private hasTimeConflict(
+    existing: Appointment, 
+    new_: { date: Date; time: string; duration: number }
+  ): boolean {
+    if (!this.isSameDay(new Date(existing.date), new_.date)) {
+      return false;
+    }
 
-      const [appointmentHours, appointmentMinutes] = appointment.time.split(':').map(Number);
-      const [checkHours, checkMinutes] = time.split(':').map(Number);
+    const [existingStartHour, existingStartMinute] = existing.time.split(':').map(Number);
+    const [newStartHour, newStartMinute] = new_.time.split(':').map(Number);
 
-      const appointmentStart = appointmentHours * 60 + appointmentMinutes;
-      const appointmentEnd = appointmentStart + appointment.duration;
-      const checkTime = checkHours * 60 + checkMinutes;
+    const existingStart = existingStartHour * 60 + existingStartMinute;
+    const existingEnd = existingStart + existing.duration;
+    const newStart = newStartHour * 60 + newStartMinute;
+    const newEnd = newStart + new_.duration;
 
-      return checkTime >= appointmentStart && checkTime < appointmentEnd;
-    });
+    return (newStart < existingEnd && newEnd > existingStart);
   }
 
   private isSameDay(date1: Date, date2: Date): boolean {
@@ -98,45 +105,37 @@ export class AppointmentService {
            date1.getDate() === date2.getDate();
   }
 
-  private generateId(): string {
-    return Math.random().toString(36).substr(2, 9);
+  async deleteAppointment(id: string): Promise<boolean> {
+    try {
+      await this.firestore.deleteDocument('appointments', id);
+      this.loadAppointments(); // Reload appointments after deleting one
+      return true;
+    } catch (error) {
+      console.error('Error deleting appointment:', error);
+      return false;
+    }
   }
 
-  deleteAppointment(id: string): boolean {
-    const initialLength = this.appointments.length;
-    this.appointments = this.appointments.filter(apt => apt.id !== id);
-    return initialLength !== this.appointments.length;
-  }
-
-  updateAppointment(appointment: Appointment): boolean {
-    const index = this.appointments.findIndex(apt => apt.id === appointment.id);
-    if (index === -1) return false;
-
-    // Check if the new time slot is available (excluding the current appointment)
-    const otherAppointments = this.appointments.filter(apt => apt.id !== appointment.id);
+  async updateAppointment(appointment: Appointment): Promise<boolean> {
+    const otherAppointments = this.appointmentsSubject.value.filter(apt => apt.id !== appointment.id);
     const isAvailable = !otherAppointments.some(apt => 
       this.hasTimeConflict(apt, appointment)
     );
 
     if (!isAvailable) return false;
 
-    this.appointments[index] = appointment;
-    return true;
-  }
+    const firestoreAppointment = {
+      ...appointment,
+      date: appointment.date.toISOString().split('T')[0]
+    };
 
-  private hasTimeConflict(apt1: Appointment, apt2: Appointment): boolean {
-    if (!this.isSameDay(new Date(apt1.date), new Date(apt2.date))) {
+    try {
+      await this.firestore.updateDocument('appointments', appointment.id, firestoreAppointment);
+      this.loadAppointments(); // Reload appointments after updating one
+      return true;
+    } catch (error) {
+      console.error('Error updating appointment:', error);
       return false;
     }
-
-    const [start1Hours, start1Minutes] = apt1.time.split(':').map(Number);
-    const [start2Hours, start2Minutes] = apt2.time.split(':').map(Number);
-
-    const start1 = start1Hours * 60 + start1Minutes;
-    const end1 = start1 + apt1.duration;
-    const start2 = start2Hours * 60 + start2Minutes;
-    const end2 = start2 + apt2.duration;
-
-    return (start1 < end2 && end1 > start2);
   }
 }

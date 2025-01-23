@@ -42,11 +42,11 @@
         </div>
 
         <div class="form-group">
-          <label for="duration">Duration (minutes)</label>
-          <select id="duration" formControlName="duration">
-            <option *ngFor="let dur of durations" [value]="dur">
-              {{dur}}
-            </option>
+          <label for="duration">Duration:</label>
+          <select formControlName="duration" id="duration">
+            <option [ngValue]="1">30 minutes (1 slot)</option>
+            <option [ngValue]="2">60 minutes (2 slots)</option>
+            <option [ngValue]="3">90 minutes (3 slots)</option>
           </select>
         </div>
       </div>

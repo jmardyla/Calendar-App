@@ -4,6 +4,12 @@
       <h2>Dodaj dostępność</h2>
       <button type="button" class="close-button" (click)="closeForm()">×</button>
     </div>
+
+    <!-- Add error message display -->
+    <div *ngIf="errorMessage" class="error-message">
+      {{ errorMessage }}
+    </div>
+
     <form (ngSubmit)="submitAvailability()">
       <div class="section-header">
         <h3>Pojedynczy dzień</h3>

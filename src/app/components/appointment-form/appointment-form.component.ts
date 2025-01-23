@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { AppointmentService } from '../../services/appointment.service';
 
 @Component({
   selector: 'app-appointment-form',
@@ -17,15 +18,18 @@ export class AppointmentFormComponent {
 
   appointmentForm: FormGroup;
   visitTypes = ['pierwsza wizyta', 'wizyta kontrolna', 'choroba przewlekła', 'konsultacja'];
-  durations = [30, 60, 90];
+  durations = [1, 2, 3]; // 1 = 30min, 2 = 60min, 3 = 90min
 
-  constructor(private fb: FormBuilder) {
+  constructor(
+    private fb: FormBuilder,
+    private appointmentService: AppointmentService
+  ) {
     this.appointmentForm = this.fb.group({
       firstName: ['', [Validators.required, Validators.minLength(2)]],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
       phoneNumber: ['', [Validators.required, Validators.pattern(/^\d{9}$/)]],
       visitType: ['', Validators.required],
-      duration: [30, Validators.required],
+      duration: [1, Validators.required], // Default to 1 slot (30 minutes)
       sex: ['', Validators.required],
       age: ['', [Validators.required, Validators.min(0), Validators.max(120)]],
       notes: ['']
@@ -37,15 +41,25 @@ export class AppointmentFormComponent {
     this.isVisibleChange.emit(false);
   }
 
-  onSubmit() {
+  async onSubmit() {
     if (this.appointmentForm.valid && this.selectedSlot) {
-      // Here you would call your service to save the appointment
-      console.log({
-        ...this.appointmentForm.value,
+      const formValue = this.appointmentForm.value;
+      const appointment = {
+        ...formValue,
         date: this.selectedSlot.date,
-        time: this.selectedSlot.time
-      });
-      this.appointmentComplete.emit();
+        time: this.selectedSlot.time,
+        doctor_id: 1,
+        // Convert duration from number of slots to minutes
+        duration: formValue.duration * 30
+      };
+
+      const success = await this.appointmentService.createAppointment(appointment);
+      
+      if (success) {
+        this.appointmentComplete.emit();
+      } else {
+        alert('Failed to create appointment. Please try again.');
+      }
     }
   }
 }

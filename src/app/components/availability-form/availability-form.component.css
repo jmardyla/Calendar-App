@@ -152,9 +152,13 @@ button[type="submit"]:hover {
 }
 
 .error-message {
-  color: #dc3545;
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
+  background-color: #ffebee;
+  color: #c62828;
+  padding: 12px;
+  border-radius: 4px;
+  margin: 12px 0;
+  font-size: 14px;
+  border-left: 4px solid #ef5350;
 }
 
 .time-select select:focus {

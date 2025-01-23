@@ -36,13 +36,13 @@
              (click)="onSlotClick(day, hour)">
           <span class="hour-indicator">{{hour}}</span>
           <div *ngIf="isSlotBooked(day, hour)" class="appointment-info">
-            <span class="patient-name">
-              {{ getAppointmentInfo(day, hour)?.firstName }}
+            <div class="appointment-name">
+              {{ getAppointmentInfo(day, hour)?.firstName }} 
               {{ getAppointmentInfo(day, hour)?.lastName }}
-            </span>
-            <span class="visit-type">
-              {{ getAppointmentInfo(day, hour)?.visitType }}
-            </span>
+            </div>
+            <div class="appointment-type">
+              {{ getAppointmentInfo(day, hour)?.type }}
+            </div>
           </div>
         </div>
       </ng-container>

@@ -1,5 +1,6 @@
 export interface SingleDayAvailability {
+  id?: string;
   date: Date;
   doctor_id: number;
-  timeslots: string[];
+  timeSlots: { start: string, end: string }[];
 }

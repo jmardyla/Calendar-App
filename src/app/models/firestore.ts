@@ -1,16 +1,16 @@
 export interface FirestoreAvailability {
-    date: Date;
+    date: string;
     doctor_id: number;
     timeslots: string[];
   }
   
   export interface FirestoreAbsence {
-    date: Date;
+    date: string;
     doctor_id: number;
   }
   
   export interface FirestoreAppointment {
-    date: Date;
+    date: string;
     doctor_id: number;
     duration: number;
     notes: string;

@@ -1,32 +1,32 @@
-import { Injectable } from '@angular/core';
-import { AngularFirestore } from '@angular/fire/compat/firestore';
-import { Observable } from 'rxjs';
+import { Injectable, NgZone } from '@angular/core';
+import { Firestore, collection, addDoc, getDocs, query, doc, updateDoc, deleteDoc } from '@angular/fire/firestore';
+import { Observable, from } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class FirestoreService {
+  constructor(private firestore: Firestore, private ngZone: NgZone) {}
 
-  constructor(private firestore: AngularFirestore) { }
-
-  // Add a new document to a collection
-  addDocument(collectionName: string, data: any): Promise<void> {
-    const id = this.firestore.createId();
-    return this.firestore.collection(collectionName).doc(id).set(data);
+  async addDocument(collectionName: string, data: any): Promise<void> {
+    const collectionRef = collection(this.firestore, collectionName);
+    await this.ngZone.run(() => addDoc(collectionRef, data));
   }
 
-  // Get all documents from a collection
   getDocuments(collectionName: string): Observable<any[]> {
-    return this.firestore.collection(collectionName).valueChanges();
+    const collectionRef = collection(this.firestore, collectionName);
+    return from(this.ngZone.run(() => getDocs(query(collectionRef)).then(snapshot => 
+      snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    )));
   }
 
-  // Update a document in a collection
-  updateDocument(collectionName: string, docId: string, data: any): Promise<void> {
-    return this.firestore.collection(collectionName).doc(docId).update(data);
+  async updateDocument(collectionName: string, docId: string, data: any): Promise<void> {
+    const docRef = doc(this.firestore, collectionName, docId);
+    await this.ngZone.run(() => updateDoc(docRef, data));
   }
 
-  // Delete a document from a collection
-  deleteDocument(collectionName: string, docId: string): Promise<void> {
-    return this.firestore.collection(collectionName).doc(docId).delete();
+  async deleteDocument(collectionName: string, docId: string): Promise<void> {
+    const docRef = doc(this.firestore, collectionName, docId);
+    await this.ngZone.run(() => deleteDoc(docRef));
   }
 }
