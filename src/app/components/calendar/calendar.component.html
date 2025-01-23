@@ -31,7 +31,8 @@
                'current-hour': isCurrentHour(day, hour),
                'available': isSlotAvailable(day, hour),
                'absent': isDayAbsent(day),
-               'booked': isSlotBooked(day, hour)
+               'booked': isSlotBooked(day, hour),
+               'cancelled': isSlotCancelled(day, hour)
              }"
              (click)="onSlotClick(day, hour)">
           <span class="hour-indicator">{{hour}}</span>

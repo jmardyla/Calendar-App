@@ -3,6 +3,7 @@ import { SingleDayAvailability } from '../models/single-day-availability';
 import { RecurringAvailability } from '../models/recurring-availability';
 import { Absence } from '../models/absence';
 import { FirestoreService } from './firestore.service';
+import { AbsenceHandlerService } from './absence-handler.service';
 import { FirestoreAvailability, FirestoreAbsence } from '../models/firestore';
 import { Observable, map, BehaviorSubject } from 'rxjs';
 
@@ -13,7 +14,10 @@ export class AvailabilityService {
   private absencesSubject = new BehaviorSubject<Absence[]>([]);
   private availabilitiesSubject = new BehaviorSubject<SingleDayAvailability[]>([]);
   
-  constructor(private firestore: FirestoreService) {}
+  constructor(
+    private firestore: FirestoreService,
+    private absenceHandler: AbsenceHandlerService
+  ) {}
 
   getAbsences(): Observable<Absence[]> {
     return this.absencesSubject.asObservable();
@@ -290,17 +294,6 @@ export class AvailabilityService {
   }
 
   async updateAvailabilitiesForAbsence(date: string): Promise<void> {
-    const availabilities = await this.firestore.getDocuments('availabilities').pipe(
-      map(availabilities => availabilities.filter(a => 
-        new Date((a as FirestoreAvailability).date).toISOString().split('T')[0] === date
-      ))
-    ).toPromise();
-
-    if (availabilities && availabilities.length > 0) {
-      const promises = availabilities.map(availability => 
-        this.firestore.deleteDocument('availabilities', availability['id'])
-      );
-      await Promise.all(promises);
-    }
+    await this.absenceHandler.handleAbsence(date);
   }
 }

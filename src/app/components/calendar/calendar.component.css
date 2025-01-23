@@ -282,6 +282,30 @@
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
+.grid-cell.booked.cancelled {
+  background-color: #ffebee;
+  border-left: 4px solid #ff5252;
+  opacity: 0.7;
+}
+
+.grid-cell.booked.cancelled:hover {
+  background-color: #ffcdd2;
+}
+
+.grid-cell.booked.cancelled .appointment-info {
+  background-color: rgba(255, 82, 82, 0.1);
+}
+
+.grid-cell.booked.cancelled .appointment-name {
+  color: #d32f2f;
+  text-decoration: line-through;
+}
+
+.grid-cell.booked.cancelled .appointment-type {
+  border-left: 2px solid #ff5252;
+  color: #999;
+}
+
 .appointment-info {
   display: flex;
   flex-direction: column;

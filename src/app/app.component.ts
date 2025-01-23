@@ -1,18 +1,24 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { CalendarComponent } from './components/calendar/calendar.component';
-import { AvailabilityFormComponent } from './components/availability-form/availability-form.component';
-import { AbsenceFormComponent } from './components/absence-form/absence-form.component';
+import { NavMenuComponent } from './components/nav-menu/nav-menu.component';
 import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule, CalendarComponent, AvailabilityFormComponent, AbsenceFormComponent],
-  templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css']
+  standalone: true,
+  imports: [RouterOutlet, NavMenuComponent, CommonModule],
+  template: `
+    <app-nav-menu></app-nav-menu>
+    <router-outlet></router-outlet>
+  `,
+  styles: [`
+    :host {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+  `]
 })
 export class AppComponent {
   title = 'paw-projekt';
-  showAvailabilityForm = false;
-  showAbsenceForm = false;
 }

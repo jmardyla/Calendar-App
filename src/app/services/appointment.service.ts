@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Appointment } from '../models/appointment';
 import { FirestoreService } from './firestore.service';
-import { AvailabilityService } from './availability.service';
+import { AvailabilityCheckerService } from './availability-checker.service';
 
 @Injectable({
   providedIn: 'root'
@@ -12,8 +12,8 @@ export class AppointmentService {
   appointmentsChanged = this.appointmentsSubject.asObservable();
 
   constructor(
-    private availabilityService: AvailabilityService, 
-    private firestore: FirestoreService
+    private firestore: FirestoreService,
+    private availabilityChecker: AvailabilityCheckerService
   ) {
     this.loadAppointments();
   }
@@ -23,10 +23,28 @@ export class AppointmentService {
       .subscribe(appointments => {
         const parsedAppointments = appointments.map(apt => ({
           ...apt,
-          date: new Date(apt.date)
+          date: new Date(apt.date),
+          status: apt.status || 'scheduled'
         })) as Appointment[];
         this.appointmentsSubject.next(parsedAppointments);
       });
+  }
+
+  async cancelAppointmentsForDate(date: string): Promise<void> {
+    const appointments = this.appointmentsSubject.value.filter(apt => 
+      apt.date.toISOString().split('T')[0] === date
+    );
+
+    const updatePromises = appointments.map(apt => 
+      this.firestore.updateDocument('appointments', apt.id, {
+        ...apt,
+        date: apt.date.toISOString().split('T')[0],
+        status: 'cancelled'
+      })
+    );
+
+    await Promise.all(updatePromises);
+    this.loadAppointments();
   }
 
   getAllAppointments(): Appointment[] {
@@ -64,8 +82,8 @@ export class AppointmentService {
         (currentMinutes % 60).toString().padStart(2, '0')}`;
       
       const isAvailable = await new Promise<boolean>(resolve => {
-        this.availabilityService.isSlotAvailable(date, currentTime)
-          .subscribe(available => resolve(available));
+        this.availabilityChecker.isSlotAvailable(date, currentTime)
+          .subscribe((available: boolean) => resolve(available));
       });
 
       if (!isAvailable) return false;

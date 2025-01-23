@@ -1,7 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { AppointmentService } from '../../services/appointment.service';
+import { AuthService } from '../../services/auth.service';
+import { take } from 'rxjs/operators';
 
 @Component({
   selector: 'app-appointment-form',
@@ -10,7 +12,7 @@ import { AppointmentService } from '../../services/appointment.service';
   templateUrl: './appointment-form.component.html',
   styleUrl: './appointment-form.component.css'
 })
-export class AppointmentFormComponent {
+export class AppointmentFormComponent implements OnInit {
   @Input() selectedSlot: { date: Date; time: string } | null = null;
   @Input() isVisible = false;
   @Output() isVisibleChange = new EventEmitter<boolean>();
@@ -18,38 +20,50 @@ export class AppointmentFormComponent {
 
   appointmentForm: FormGroup;
   visitTypes = ['pierwsza wizyta', 'wizyta kontrolna', 'choroba przewlekła', 'konsultacja'];
-  durations = [1, 2, 3]; // 1 = 30min, 2 = 60min, 3 = 90min
 
   constructor(
     private fb: FormBuilder,
-    private appointmentService: AppointmentService
+    private appointmentService: AppointmentService,
+    private authService: AuthService
   ) {
     this.appointmentForm = this.fb.group({
       firstName: ['', [Validators.required, Validators.minLength(2)]],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
       phoneNumber: ['', [Validators.required, Validators.pattern(/^\d{9}$/)]],
       visitType: ['', Validators.required],
-      duration: [1, Validators.required], // Default to 1 slot (30 minutes)
+      duration: [1, Validators.required],
       sex: ['', Validators.required],
       age: ['', [Validators.required, Validators.min(0), Validators.max(120)]],
       notes: ['']
     });
   }
 
-  close() {
-    this.isVisible = false;
-    this.isVisibleChange.emit(false);
+  ngOnInit() {
+    // Use currentUser$ Observable instead of currentUserSubject
+    this.authService.currentUser$.pipe(take(1)).subscribe(currentUser => {
+      if (currentUser) {
+        this.appointmentForm.patchValue({
+          firstName: currentUser.firstName,
+          lastName: currentUser.lastName,
+          phoneNumber: currentUser.phoneNumber
+        });
+      }
+    });
   }
 
   async onSubmit() {
     if (this.appointmentForm.valid && this.selectedSlot) {
       const formValue = this.appointmentForm.value;
+      
+      // Get current user data from Observable
+      const currentUser = await this.authService.currentUser$.pipe(take(1)).toPromise();
+      
       const appointment = {
         ...formValue,
         date: this.selectedSlot.date,
         time: this.selectedSlot.time,
         doctor_id: 1,
-        // Convert duration from number of slots to minutes
+        patient_id: currentUser?.uid,
         duration: formValue.duration * 30
       };
 
@@ -61,5 +75,10 @@ export class AppointmentFormComponent {
         alert('Failed to create appointment. Please try again.');
       }
     }
+  }
+
+  close() {
+    this.isVisible = false;
+    this.isVisibleChange.emit(false);
   }
 }

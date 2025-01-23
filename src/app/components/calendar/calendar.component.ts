@@ -6,6 +6,7 @@ import { AppointmentService } from '../../services/appointment.service';
 import { Appointment } from '../../models/appointment';
 import { Absence } from '../../models/absence';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-calendar',
@@ -35,7 +36,8 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(
     private availabilityService: AvailabilityService,
-    private appointmentService: AppointmentService
+    private appointmentService: AppointmentService,
+    public authService: AuthService // Add AuthService
   ) {
     this.currentWeekStart = this.getMonday(new Date());
     this.updateVisibleDays();
@@ -309,9 +311,21 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  isSlotCancelled(day: { date: Date }, time: string): boolean {
+    const appointment = this.getAppointmentInfo(day, time);
+    return appointment?.status === 'cancelled';
+  }
+
   onSlotClick(day: { date: Date }, time: string) {
     const fullDay = { label: '', column: 0, ...day };
     if (this.isSlotAvailable(fullDay, time) && 
+        !this.isDayAbsent(fullDay) && 
+        !this.isSlotBooked(day, time)) {
+      this.selectedSlot = { date: day.date, time };
+      this.showAppointmentForm = true;
+    }
+    if (this.authService.isPatient() && 
+        this.isSlotAvailable(fullDay, time) && 
         !this.isDayAbsent(fullDay) && 
         !this.isSlotBooked(day, time)) {
       this.selectedSlot = { date: day.date, time };

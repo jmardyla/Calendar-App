@@ -1,12 +1,13 @@
 export interface Appointment {
   id: string;
   date: Date;
-  doctor_id: number;
-  duration: number;
-  notes: string;
-  patient_id: number;
-  phoneNumber: string;
   time: string;
+  duration: number;
+  patient_id: number;
+  doctor_id: number;
+  status: 'scheduled' | 'cancelled' | 'completed';
+  notes: string;
+  phoneNumber: string;
   type: string;
   firstName: string;
   lastName: string;
