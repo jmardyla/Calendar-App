@@ -3,4 +3,3 @@ export interface TimeSlot {
   end: string;
   isValid?: boolean;
 }
-  
