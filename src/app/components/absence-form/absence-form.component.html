@@ -6,7 +6,7 @@
         <label for="absenceDate">Select Date:</label>
         <input type="date" id="absenceDate" [(ngModel)]="absenceDate" name="absenceDate" required>
       </div>
-      <button type="submit">Add Absence</button>
+      <button type="submit" (click)="closeForm()">Add Absence</button>
     </form>
   </div>
 </div>

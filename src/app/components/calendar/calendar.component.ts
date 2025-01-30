@@ -343,6 +343,7 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   onSlotClick(day: { date: Date }, time: string) {
     const fullDay = { label: '', column: 0, ...day };
     if (this.authService.isPatient() && 
+        this.selectedDoctorId &&
         this.isSlotAvailable(fullDay, time) && 
         !this.isDayAbsent(fullDay) && 
         !this.isSlotBooked(day, time)) {

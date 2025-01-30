@@ -15,6 +15,7 @@ import { take } from 'rxjs/operators';
 export class AppointmentFormComponent implements OnInit {
   @Input() selectedSlot: { date: Date; time: string } | null = null;
   @Input() isVisible = false;
+  @Input() doctorId: string | null = null;
   @Output() isVisibleChange = new EventEmitter<boolean>();
   @Output() appointmentComplete = new EventEmitter<void>();
 
@@ -52,7 +53,7 @@ export class AppointmentFormComponent implements OnInit {
   }
 
   async onSubmit() {
-    if (this.appointmentForm.valid && this.selectedSlot) {
+    if (this.appointmentForm.valid && this.selectedSlot && this.doctorId) {
       const formValue = this.appointmentForm.value;
       
       // Get current user data from Observable
@@ -62,7 +63,7 @@ export class AppointmentFormComponent implements OnInit {
         ...formValue,
         date: this.selectedSlot.date,
         time: this.selectedSlot.time,
-        doctor_id: 1,
+        doctor_id: this.doctorId,
         patient_id: currentUser?.uid,
         duration: formValue.duration * 30
       };

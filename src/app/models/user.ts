@@ -5,4 +5,5 @@ export interface User {
     lastName: string;
     role: 'patient' | 'doctor' | 'admin';
     phoneNumber?: string;
+    specialization?: string;
   }
