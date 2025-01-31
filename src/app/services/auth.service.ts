@@ -2,8 +2,12 @@ import { Injectable } from '@angular/core';
 import { Auth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from '@angular/fire/auth';
 import { FirestoreService } from './firestore.service';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { FirebaseApp, initializeApp } from '@angular/fire/app';
+import { environment } from '../../environments/environment';
 import { User } from '../models/user';
 import { map } from 'rxjs/operators';
+import { getAuth } from '@angular/fire/auth';
+import { Router } from '@angular/router';
 
 @Injectable({
   providedIn: 'root'
@@ -11,31 +15,62 @@ import { map } from 'rxjs/operators';
 export class AuthService {
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSubject.asObservable();
+  private secondaryApp: FirebaseApp;
 
   constructor(
     private auth: Auth,
-    private firestore: FirestoreService
+    private firestore: FirestoreService,
+    private router: Router
   ) {
+    this.secondaryApp = initializeApp(environment.firebaseConfig, 'secondary');
+
     // Listen to auth state changes
-    this.auth.onAuthStateChanged(user => {
+    this.auth.onAuthStateChanged(async (user) => {
       if (user) {
-        this.loadUserData(user.uid);
+        // User is logged in - load their data
+        try {
+          await this.loadUserData(user.uid);
+          // If we're on the login page, redirect to home
+          if (this.router.url === '/login') {
+            this.router.navigate(['/home']);
+          }
+        } catch (error) {
+          console.error('Error loading user data:', error);
+          // If we can't load user data, sign out
+          await this.logout();
+        }
       } else {
+        // User is logged out
         this.currentUserSubject.next(null);
+        if (this.router.url !== '/login' && this.router.url !== '/register') {
+          this.router.navigate(['/login']);
+        }
       }
     });
   }
 
-  async register(email: string, password: string, userData: Omit<User, 'uid'>): Promise<void> {
+  async register(email: string, password: string, userData: Omit<User, 'uid'>, isAdminCreatingDoctor: boolean = false): Promise<void> {
     try {
-      const credential = await createUserWithEmailAndPassword(this.auth, email, password);
-      const uid = credential.user.uid;
-      
-      // Save additional user data to Firestore
+      let uid: string;
+
+      if (isAdminCreatingDoctor) {
+        // Use secondary app for doctor registration
+        const secondaryAuth = getAuth(this.secondaryApp);
+        const credential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        uid = credential.user.uid;
+        // Sign out from secondary auth immediately
+        await signOut(secondaryAuth);
+      } else {
+        // Regular user registration uses primary auth
+        const credential = await createUserWithEmailAndPassword(this.auth, email, password);
+        uid = credential.user.uid;
+      }
+
       await this.firestore.addDocument('users', {
         uid,
-        ...userData  // userData already contains the email field
+        ...userData
       });
+
     } catch (error) {
       console.error('Registration error:', error);
       throw error;
@@ -65,11 +100,11 @@ export class AuthService {
   private async loadUserData(uid: string): Promise<void> {
     try {
       const users = await this.firestore.getDocuments('users').toPromise();
-      console.log('Loaded users:', users); // Debug log
       const user = users?.find(u => u.uid === uid);
-      console.log('Found user:', user); // Debug log
       if (user) {
         this.currentUserSubject.next(user as User);
+      } else {
+        throw new Error('User data not found');
       }
     } catch (error) {
       console.error('Error loading user data:', error);
@@ -80,15 +115,13 @@ export class AuthService {
   private updateUserData(user: any, email: string, userData: any) {
     const dataToUpdate = {
       ...userData,
-      email: email // email will override any email in userData
+      email: email
     };
     return this.firestore.updateDocument('users', user.uid, dataToUpdate);
   }
 
   isDoctor(): boolean {
     const user = this.currentUserSubject.value;
-    console.log('Current user:', user); // Debug log
-    console.log('Is doctor:', user?.role === 'doctor'); // Debug log
     return user?.role === 'doctor';
   }
 
@@ -104,5 +137,9 @@ export class AuthService {
 
   isPatient(): boolean {
     return this.currentUserSubject.value?.role === 'patient';
+  }
+
+  getAllUsers(): Observable<User[]> {
+    return this.firestore.getDocuments('users');
   }
 }

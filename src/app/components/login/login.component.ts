@@ -14,6 +14,9 @@ import { RouterModule } from '@angular/router';
       <div class="form-card">
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
           <h2>Login</h2>
+          <div *ngIf="loginError" class="error-message">
+            {{ loginError }}
+          </div>
           <div class="form-group">
             <label for="email">Email</label>
             <input id="email" type="email" formControlName="email">
@@ -132,10 +135,22 @@ import { RouterModule } from '@angular/router';
       font-size: 14px;
       margin-top: 5px;
     }
+
+    .error-message {
+      background-color: #ffebee;
+      color: #c62828;
+      padding: 12px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      text-align: center;
+      font-size: 14px;
+      border-left: 4px solid #ef5350;
+    }
   `]
 })
 export class LoginComponent {
   loginForm: FormGroup;
+  loginError: string | null = null;
 
   constructor(
     private fb: FormBuilder,
@@ -155,7 +170,13 @@ export class LoginComponent {
         await this.authService.login(email, password);
         this.router.navigate(['/home']);
       } catch (error) {
-        console.error('Login error:', error);
+        if (error instanceof Error) {
+          if (error.message.includes('auth/invalid-credential')) {
+            this.loginError = 'Invalid email or password';
+          } else {
+            this.loginError = 'An error occurred during login. Please try again.';
+          }
+        }
       }
     }
   }

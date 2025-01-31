@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -46,13 +46,6 @@ import { CommonModule } from '@angular/common';
             <div class="error" *ngIf="registerForm.get('lastName')?.errors?.['required'] && registerForm.get('lastName')?.touched">
               Last name is required
             </div>
-          </div>
-          <div class="form-group">
-            <label for="role">Role</label>
-            <select id="role" formControlName="role">
-              <option value="patient">Patient</option>
-              <option value="doctor">Doctor</option>
-            </select>
           </div>
           <div class="form-group" *ngIf="isDoctor">
             <label for="specialization">Specialization</label>
@@ -164,20 +157,21 @@ import { CommonModule } from '@angular/common';
     }
   `]
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   registerForm: FormGroup;
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     this.registerForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(6)]],
       firstName: ['', Validators.required],
       lastName: ['', Validators.required],
-      role: ['patient', Validators.required],
+      role: ['patient'],
       specialization: ['']
     });
 
@@ -190,18 +184,43 @@ export class RegisterComponent {
       }
       specializationControl?.updateValueAndValidity();
     });
+
+    this.route.data.subscribe(data => {
+      if (data['role'] === 'doctor') {
+        const specializationControl = this.registerForm.get('specialization');
+        specializationControl?.setValidators(Validators.required);
+        specializationControl?.updateValueAndValidity();
+      }
+    });
   }
 
+  ngOnInit() {
+    this.route.data.subscribe(data => {
+      if (data['role'] === 'doctor') {
+        this.registerForm.patchValue({ role: 'doctor' });
+        // this.registerForm.get('role')?.disable();
+      }
+    });
+  }
   get isDoctor(): boolean {
-    return this.registerForm.get('role')?.value === 'doctor';
+    return this.route.snapshot.data['role'] === 'doctor';
   }
 
   async onSubmit() {
     if (this.registerForm.valid) {
       try {
         const { email, password, ...userData } = this.registerForm.value;
-        await this.authService.register(email, password, userData);
-        this.router.navigate(['/login']);
+        const isAdminCreatingDoctor = this.route.snapshot.data['adminOnly'];
+        
+        await this.authService.register(email, password, userData, isAdminCreatingDoctor);
+        
+        if (isAdminCreatingDoctor) {
+          this.registerForm.reset({
+            role: 'doctor'
+          });
+        } else {
+          this.router.navigate(['/login']);
+        }
       } catch (error) {
         console.error('Registration error:', error);
       }

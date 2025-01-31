@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Appointment } from '../models/appointment';
 import { FirestoreService } from './firestore.service';
@@ -15,22 +15,28 @@ export class AppointmentService {
 
   constructor(
     private firestore: FirestoreService,
-    private availabilityChecker: AvailabilityCheckerService
+    private availabilityChecker: AvailabilityCheckerService,
+    private ngZone: NgZone
   ) {
-    this.reloadAppointments();
+    this.ngZone.run(() => {
+      this.reloadAppointments();
+    });
   }
 
   loadAppointments(doctorId: string): void {
     this.currentDoctorId = doctorId;
-    this.firestore.getDocuments('appointments', [
-      where('doctor_id', '==', doctorId)
-    ]).subscribe(appointments => {
-      const parsedAppointments = appointments.map(apt => ({
-        ...apt,
-        date: new Date(apt.date),
-        status: apt.status || 'scheduled'
-      })) as Appointment[];
-      this.appointmentsSubject.next(parsedAppointments);
+    // Wrap Firebase operation in ngZone.run()
+    this.ngZone.run(() => {
+      this.firestore.getDocuments('appointments', [
+        where('doctor_id', '==', doctorId)
+      ]).subscribe(appointments => {
+        const parsedAppointments = appointments.map(apt => ({
+          ...apt,
+          date: new Date(apt.date),
+          status: apt.status || 'scheduled'
+        })) as Appointment[];
+        this.appointmentsSubject.next(parsedAppointments);
+      });
     });
   }
 
