@@ -127,25 +127,65 @@
     background-color: white;
     padding: 8px;
     position: relative;
+    transition: all 0.2s ease;
 }
 
+/* Available slots */
 .grid-cell.available {
-    border-left: 4px solid #4CAF50;  /* Add green stripe */
-    padding-left: 4px;  /* Compensate for border to maintain alignment */
-}
-
-.grid-cell:nth-child(11n + 8),
-.grid-cell:nth-child(11n + 9),
-.grid-cell:nth-child(11n + 10),
-.grid-cell:nth-child(11n + 11),
-.grid-cell:nth-child(11n + 12) {
-    background-color: #f8f9fa;
-}
-
-.grid-cell:hover {
-    background-color: #dadadd;
+    border-left: 4px solid #4CAF50;
+    padding-left: 4px;
     cursor: pointer;
+  }
+
+/* Past slots */
+.grid-cell.past {
+    background-color: #f5f5f5;
+    cursor: default;
 }
+
+.grid-cell.past.available {
+border-left: none;
+cursor: default;
+opacity: 0.5;
+}
+
+/* .grid-cell.available:hover {
+    background-color: #dadadd;
+} */
+
+/* Booked slots */
+.grid-cell.booked {
+    background-color: #e3f2fd;
+    border-left: 4px solid #2196f3;
+    padding: 8px;
+    cursor: default; /* Changed from not-allowed */
+    pointer-events: auto; /* Changed from none */
+}
+/* Cancelled slots */
+.grid-cell.booked.cancelled {
+    background-color: #ffebee;
+    border-left: 4px solid #ff5252;
+    opacity: 0.7;
+    cursor: default;
+}
+
+/* Absent slots */
+.grid-cell.absent {
+    background-color: rgba(255, 82, 82, 0.15);
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Remove hover effects from non-interactive cells */
+.grid-cell:not(.available):hover {
+    /* background-color: inherit; */
+    cursor: default;
+}
+
+/* .grid-cell:not(.booked):not(.cancelled) {
+    opacity: 0.5;
+    cursor: default;
+  } */
 
 .current-day {
     background-color: #2980b9 !important;
@@ -254,42 +294,40 @@
   color: white;;
 }
 
-.grid-cell.absent {
-  background-color: rgba(255, 82, 82, 0.15) !important;
-  pointer-events: none;;
-}
-
 .grid-cell.absent:hover {
   background-color: rgba(255, 82, 82, 0.2) !important;
   cursor: not-allowed;
+}
+
+.grid-cell.can-cancel {
+    cursor: pointer;
+}
+
+.grid-cell.can-cancel:hover {
+    /* background-color: #ffebee; */
+    /* transform: scale(1.02); */
+    /* transition: all 0.2s ease; */
+}
+
+.cancel-hint {
+    font-size: 11px;
+    color: #e57373;
+    font-style: italic;
+    margin-top: 4px;
 }
 
 .grid-cell.available.absent {
   border-left: none;
 }
 
-.grid-cell.booked {
-  background-color: #e3f2fd;
-  border-left: 4px solid #2196f3;
-  padding: 8px;
-  cursor: not-allowed;
-  transition: all 0.2s ease;
-}
-
 .grid-cell.booked:hover {
-  background-color: #bbdefb;
-  transform: scale(1.02);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.grid-cell.booked.cancelled {
-  background-color: #ffebee;
-  border-left: 4px solid #ff5252;
-  opacity: 0.7;
+  /* background-color: #bbdefb; */
+  /* transform: scale(1.02); */
+  /* box-shadow: 0 2px 4px rgba(0,0,0,0.1); */
 }
 
 .grid-cell.booked.cancelled:hover {
-  background-color: #ffcdd2;
+  /* background-color: #ffcdd2; */
 }
 
 .grid-cell.booked.cancelled .appointment-info {

@@ -81,7 +81,10 @@ export class AppointmentService {
 
     try {
       await this.firestore.addDocument('appointments', firestoreAppointment);
-      this.reloadAppointments(); // Reload appointments after adding new one
+      // Explicitly reload appointments with the current doctor ID
+      if (this.currentDoctorId) {
+        this.loadAppointments(this.currentDoctorId);
+      }
       return true;
     } catch (error) {
       console.error('Error creating appointment:', error);
@@ -153,21 +156,20 @@ export class AppointmentService {
   }
 
   async updateAppointment(appointment: Appointment): Promise<boolean> {
-    const otherAppointments = this.appointmentsSubject.value.filter(apt => apt.id !== appointment.id);
-    const isAvailable = !otherAppointments.some(apt => 
-      this.hasTimeConflict(apt, appointment)
-    );
-
-    if (!isAvailable) return false;
-
     const firestoreAppointment = {
       ...appointment,
       date: appointment.date.toISOString().split('T')[0]
     };
-
+  
     try {
       await this.firestore.updateDocument('appointments', appointment.id, firestoreAppointment);
-      this.reloadAppointments(); // Reload appointments after updating one
+      
+      // Explicitly reload appointments after update
+      if (this.currentDoctorId) {
+        this.ngZone.run(() => {
+          this.reloadAppointments();
+        });
+      }
       return true;
     } catch (error) {
       console.error('Error updating appointment:', error);

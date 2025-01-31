@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, AfterViewInit, OnDestroy, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AvailabilityService } from '../../services/availability.service';
 import { AppointmentFormComponent } from '../appointment-form/appointment-form.component';
@@ -36,11 +36,12 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   private absenceSubscription: Subscription;
   private availabilitySubscription: Subscription;
   private appointmentSubscription: Subscription;
-
+  
   constructor(
     private availabilityService: AvailabilityService,
     private appointmentService: AppointmentService,
-    public authService: AuthService // Add AuthService
+    public authService: AuthService, // Add AuthService
+    private ngZone: NgZone
   ) {
     this.currentWeekStart = this.getMonday(new Date());
     this.updateVisibleDays();
@@ -256,6 +257,12 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   isSlotAvailable(day: { label: string; column: number; date: Date }, time: string): boolean {
+    // First check if the slot is in the past
+    if (this.isSlotInPast(day, time)) {
+      return false;
+    }
+  
+    // Then check normal availability
     const dayDate = new Date(day.date);
     dayDate.setHours(0, 0, 0, 0);
     
@@ -342,21 +349,83 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onSlotClick(day: { date: Date }, time: string) {
     const fullDay = { label: '', column: 0, ...day };
-    if (this.authService.isPatient() && 
-        this.selectedDoctorId &&
-        this.isSlotAvailable(fullDay, time) && 
-        !this.isDayAbsent(fullDay) && 
-        !this.isSlotBooked(day, time)) {
+    const appointment = this.getAppointmentInfo(day, time);
+  
+    // Check if slot is in the past
+    if (this.isSlotInPast(day, time)) {
+      return; // Prevent interaction with past slots
+    }
+  
+    if (appointment && this.canCancelAppointment(appointment)) {
+      this.cancelAppointment(day, time);
+    } else if (
+      this.authService.isPatient() && 
+      this.selectedDoctorId &&
+      this.isSlotAvailable(fullDay, time) && 
+      !this.isDayAbsent(fullDay) && 
+      !this.isSlotBooked(day, time)
+    ) {
       this.selectedSlot = { date: day.date, time };
       this.showAppointmentForm = true;
     }
   }
 
+  isSlotInPast(day: { date: Date }, time: string): boolean {
+    const now = new Date();
+    const slotDate = new Date(day.date);
+    const [hours, minutes] = time.split(':').map(Number);
+    slotDate.setHours(hours, minutes, 0, 0);
+  
+    // Compare dates only if not today
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+    const slotDayStart = new Date(slotDate);
+    slotDayStart.setHours(0, 0, 0, 0);
+
+    console.log('slotDayStart', slotDayStart);
+    console.log('todayDate', todayDate);
+    console.log('kurwa', slotDayStart.getTime() < todayDate.getTime());
+    console.log('slotDate', slotDate.getTime());
+  
+    if (slotDayStart < todayDate) {
+      return true; // Past days
+    }
+  
+    if (slotDayStart > todayDate) {
+      return false; // Future days
+    }
+  
+    // For today, compare exact times
+    return slotDate.getTime() < now.getTime();
+  }
+
   onAppointmentComplete() {
     this.showAppointmentForm = false;
     this.selectedSlot = null;
-    this.loadCalendarData();
-    this.weekDays = this.getWeekDays();
+    
+    // Load new data and ensure view updates
+    if (this.selectedDoctorId) {
+      this.ngZone.run(() => {
+        this.loadCalendarData();
+        
+        // Wait for appointments to be loaded
+        this.appointmentService.appointmentsChanged.pipe(take(1)).subscribe(() => {
+          // Force calendar data refresh
+          this.weekDays = this.getWeekDays();
+          
+          // Re-enable click handlers by ensuring appointmentSubscription is active
+          if (this.appointmentSubscription) {
+            this.appointmentSubscription.unsubscribe();
+          }
+          
+          this.appointmentSubscription = this.appointmentService.appointmentsChanged
+            .subscribe(appointments => {
+              this.appointments = appointments;
+              this.weekDays = this.getWeekDays();
+            });
+        });
+      });
+    }
   }
 
   private loadAppointments() {
@@ -375,6 +444,50 @@ export class CalendarComponent implements OnInit, AfterViewInit, OnDestroy {
       this.availabilityService.loadAvailabilities(this.selectedDoctorId);
       this.availabilityService.loadAbsences(this.selectedDoctorId);
       this.appointmentService.loadAppointments(this.selectedDoctorId);
+    }
+  }
+
+  canCancelAppointment(appointment: Appointment | undefined): boolean {
+    if (!appointment) return false;
+    
+    const currentUser = this.authService.currentUserSubject.value;
+    if (!currentUser) return false;
+
+    return appointment.patient_id === currentUser.uid || 
+           appointment.doctor_id === currentUser.uid;
+  }
+
+  async cancelAppointment(day: { date: Date }, time: string) {
+    const appointment = this.getAppointmentInfo(day, time);
+    if (!appointment || !appointment.id) return;
+  
+    if (confirm('Are you sure you want to cancel this appointment?')) {
+      try {
+        const success = await this.appointmentService.updateAppointment({
+          ...appointment,
+          status: 'cancelled'
+        });
+        
+        if (success) {
+          // Only reload calendar data if update was successful
+          this.ngZone.run(() => {
+            this.loadCalendarData();
+            
+            // Re-initialize appointment subscription
+            if (this.appointmentSubscription) {
+              this.appointmentSubscription.unsubscribe();
+            }
+            
+            this.appointmentSubscription = this.appointmentService.appointmentsChanged
+              .subscribe(appointments => {
+                this.appointments = appointments;
+                this.weekDays = this.getWeekDays();
+              });
+          });
+        }
+      } catch (error) {
+        console.error('Error cancelling appointment:', error);
+      }
     }
   }
 }
